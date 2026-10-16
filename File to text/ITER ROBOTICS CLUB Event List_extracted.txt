@@ -1,0 +1,135 @@
+Source file: ITER ROBOTICS CLUB Event List.pdf
+Extraction method: LangChain document loader (no LLM)
+======================================================================
+
+Section 1 (page 0)
+ITER ROBOTICS CLUB
+
+College Workshop Lists
+
+No. Track Workshop Name Workshop Details Timeline Approx. Footfall Approx. Cost / 1 Unit 1 IoT
+Introduction
+to IoT (Theory
+Lecture)
+Introduction to the IoT ecosystem, real-world applications, components, basic architecture, current trends and career opportunities. Establishes the foundation for the practical series.
+October
+2026 – W1 ≈ 50 ₹0 2 Technical Basics &
+Types of
+Robots
+Introduction to robotics and major robot configurations and applications. Students explore belt robots, wheeled robots, soccer bots, sumo bots, LFRs and maze-solving robots, understanding their mechanisms, sensors, control systems and use cases.
+October
+2026 – W2 ≈ 30 ₹0 3 IoT Weather Sensing Hands-on environmental sensing using ESP32. Students work with temperature, humidity and light sensors and build an ESP32-based IoT Weather Station.
+October
+2026 – W3 ≈ 30 ₹721 4 Technical Race Bot + Soccer & Combined robotics build-and- control workshop. Students first develop a Race Bot, then explore modifications and control
+November
+2026 – W1 ≈ 30 ₹3,657
+
+Section 2 (page 1)
+No. Track Workshop Name Workshop Details Timeline Approx. Footfall Approx. Cost / 1 Unit
+Sumo
+Robotics
+strategies for Soccer Bot and Sumo Bot applications, covering motor control, speed, turning, balance, chassis design and basic competition strategy. 5 IoT
+Smart
+Agriculture &
+Soil
+Soil sensing and plant monitoring using soil-moisture sensing. Mini- project: Smart Plant Monitoring System, with extensions into irrigation, crop monitoring and greenhouse monitoring.
+November
+2026 – W2 ≈ 30 ₹59 6 Technical
+CAD
+Designing for
+Robotics
+Introduction to CAD-based mechanical design for robots. Students learn basic 2D/3D modelling, dimensions, constraints, assemblies and designing robot chassis/components suitable for fabrication or 3D printing.
+November
+2026 – W3 ≈ 30 ₹0* 7 Technical ROS 2 with Gazebo Introduction to ROS 2 and simulation using Gazebo. Students explore nodes, topics, publishers/subscribers, robot models, simulation environments and basic robot control without requiring physical hardware for every participant.
+December
+2026 – W1 ≈ 30 ₹0* 8 IoT Digital Sensors & Digital HIGH/LOW signals, GPIO, PIR and ultrasonic sensors. Students build a Smart Detection System with possible security,
+January
+2027 – W1 ≈ 30 ₹194
+
+Section 3 (page 2)
+No. Track Workshop Name Workshop Details Timeline Approx. Footfall Approx. Cost / 1 Unit
+Smart
+Detection
+parking, occupancy, object- counting and smart-door applications. 9 IoT
+Analog
+Sensors &
+ADC +
+Raspberry Pi
+Analog signals, ADC, resolution, sampling, calibration and sensor noise. Students use a Raspberry Pi 3 Model B+ (1 GB) with an external ADC to understand the physical quantity → analog voltage → ADC → digital value workflow.
+February
+2027 – W1 ≈ 30 ₹4,506 10 IoT IoT System Integration Combines multiple sensing concepts with ESP32 processing and an actuator to build a complete Smart Environment System.
+February
+2027 – W2 ≈ 30 ₹84 11 IoT Display & Dashboard Students work with OLED/LCD displays and software visualization to create a Live IoT
+Monitoring Dashboard with
+values, graphs, status indicators and alerts.
+March
+2027 – W1 ≈ 30 ₹156 12 IoT + Technical Cloud + AI + OpenCV & TensorFlow for IoT (Combined) Connects IoT systems to cloud workflows through Wi- Fi/MQTT/HTTP and introduces AI, OpenCV and TensorFlow. Students work with collected sensor/camera data for prediction, anomaly detection, image processing and intelligent recommendations. This
+March
+2027 – W2 ≈ 30 ₹500–₹1,000
+
+Section 4 (page 3)
+No. Track Workshop Name Workshop Details Timeline Approx. Footfall Approx. Cost / 1 Unit incorporates the proposed Technical Workshop 6 into the IoT AI workshop. 13 IoT
+Final
+Capstone
+Project
+Teams identify a real-world problem, define requirements, select hardware/software, design, prototype, integrate, test, refine and present a unique showcase- ready IoT project. April 2027 – W1 ≈ 30 ₹2,000 / project
+
+Inter College Events List:
+
+College Fest / Event Robotics Event(s) Date / Month
+Gandhi Engineering College
+(GEC Autonomous),
+Bhubaneswar
+Technovation 2026 RoboRace / Line Follower / RoboWar / RoboSoccer / RoboSumo
+Nov-26
+NIT Rourkela Innovision 2026 Robo Sumo War; Death Race Nov-26 IIIT Bhubaneswar D³ Fest 2026 TerraTrek / Robo Race Nov-26 Rajdhani College / Rajdhani Engineering College,
+Bhubaneswar
+BPUT Tech Carnival 2026 RoboRace / Line Follower / RoboWar / RoboSoccer / RoboSumo
+Nov-26
+Silicon University, Bhubaneswar NIRMAN 6.0 Robo Race; Robo Sumo; Line Follower Nov-26
+
+Section 5 (page 4)
+College Fest / Event Robotics Event(s) Date / Month
+Indian Institute of Technology
+Bombay (IIT Bombay) Techfest 2026 RoboWars / Combat Robotics Nov-26
+Indian Institute of Technology
+Kharagpur (IIT Kharagpur) Kshitij 2027 RoboWars / Line Follower / Droid Blitz / Sand Rover Jan-27 IIT Bhubaneswar Pravaah 2027 Robo Race; Robo Soccer; Trekkon Feb-27 OUTR (formerly CET), Bhubaneswar Perception 2027 Robo Sumo; Line Follower; Hell in a Cell Feb-27 GIFT Autonomous, Bhubaneswar FESTRONIX 2K27 Robo Race; Line Following Robot Feb-27 VSSUT Burla
+Robotics Society
+events / Samavesh 2027
+Robo Sumo; Death Race
+(with Robo Soccer round) Feb-27 IIT Indore Fluxus RoboRace / Line Follower / RoboWar / RoboSoccer Feb–Mar 2027 MNIT Jaipur Sphinx / Technical Events RoboWars / RoboRace / Line Follower / Robotics Events Feb–Mar 2027 IIT Delhi Tryst RoboWar / RoboRace / Line Follower / RoboSoccer Mar-27 IIT Roorkee Cognizance RoboWar / RoboRace / Line Follower / Autonomous
+Robotics
+Mar-27
+Indian Institute of Technology
+(BHU), Varanasi Technex ’27 RoboWars / MazeX / Micromouse / Botstacle / Pick & Place
+Mar-27
+
+Section 6 (page 5)
+College Fest / Event Robotics Event(s) Date / Month IIT Mandi Xpecto / Technical Events RoboRace / Line Follower / RoboWar / Robotics Challenge Mar-27 KIIT, Bhubaneswar KIIT Fest 10.0 Robo Rage; Bot FC; Bot Burnout Mar-27 PMEC, Berhampur ROBOSTREAKS robotics events Robo Race 2026; Robo Sumo 2026; Line Follower 2026 Mar-27 IGIT Sarang, Dhenkanal HORIZON 2027 RoboRace / Line Follower / RoboWar / RoboSoccer / RoboSumo
+Mar-27
+GITA Autonomous College,
+Bhubaneswar
+Robotics-related
+academic activity
+Seminar on Swarm
+Intelligence and
+Collaborative Robotics
+Mar-27
+C. V. Raman Global University,
+Bhubaneswar
+Vidyaantrik 2027 / Robotics activities RoboRace / Line Follower / RoboWar / RoboSoccer / RoboSumo
+Mar-27
+ITER / SOA University, Bhubaneswar Genesis 2027 RoboRace / Line Follower / RoboWar / RoboSoccer / RoboSumo
+Apr-27
+Centurion University of
+Technology and Management,
+Bhubaneswar
+TechSpark 3.0 / student innovation activity RoboRace / Line Follower / RoboWar / RoboSoccer / RoboSumo
+Apr-27
+GIET University / GIET
+Gunupur
+Robotics / IRoC-U 2027 participation ISRO Robotics Challenge (IRoC-U) 2026 Jun-27
+Trident Academy of
+Technology, Bhubaneswar
+Technical / robotics ecosystem RoboRace / Line Follower / RoboWar / RoboSoccer / RoboSumo
+TBD

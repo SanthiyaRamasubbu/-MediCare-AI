@@ -1,0 +1,48 @@
+Prescription Image : web_prescription_big.png
+AI Model           : Gemini (gemini-3.1-flash-lite)
+Generated          : 2026-10-13 18:18:05
+======================================================================
+
+Quest Care Medical Clinic
+Anand Society, Dindayal Road, Ghatkopar
+Mumbai, 368585 . Ph: 08097700800
+
+Patient: Aakruti Kapoor
+Female, 31 years
+8097700800
+
+Date: 01-05-2019
+
+Mr. Anil Kumar Sharma
+M.D.S. (Pune)
+Registration No.: A-77363
+
+Complaint: Full Body Pain, Weakness Feeling
+
+Observations: High Body Temperature, Reddish eye
+
+Investigations Suggested:
+- Cratine
+- CBC Count
+
+Diagnosis: Dengue
+
+Rx
+
+Medicine: Tab Rantac 150mg
+Dosage: 1-1-1
+Duration: 3 days
+Instructions: After Meal
+
+Medicine: CAP SM FIBRO
+Dosage: 1-0-1
+Duration: 5 days
+Instructions: ભૂખ્યા પેટે
+
+Remarks: Keep measuring body Temp. twice a day.
+
+Next follow-up date: Friday May 03, 2019 5:00 PM
+
+Authorised Signature
+
+This is a computer generated document

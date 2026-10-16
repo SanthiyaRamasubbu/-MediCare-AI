@@ -1,0 +1,80 @@
+======================================================================
+  MEDICAL PRESCRIPTION
+======================================================================
+  Image     : prescription 2.jpeg
+  Language  : English
+  Read by   : Gemini (gemini-3.1-flash-lite)
+  Translated: Gemini (gemini-3.1-flash-lite)
+  Generated : 2026-10-14 17:56:27
+======================================================================
+----------------------------------------------------------------------
+DOCTOR & CLINIC
+----------------------------------------------------------------------
+  Doctor: Jack R. Frost, LCDR, MD, USNR
+  Clinic / Address: U.S.S. Neverforgotten (DD 178)
+
+----------------------------------------------------------------------
+PATIENT
+----------------------------------------------------------------------
+  Name: John R. Doe
+  Age: Not mentioned
+  Gender: Not mentioned
+  Date: 23 JAN 99
+
+----------------------------------------------------------------------
+HEALTH PROBLEM
+----------------------------------------------------------------------
+  Complaints: Not mentioned
+  Diagnosis: Not mentioned
+
+----------------------------------------------------------------------
+TESTS ADVISED
+----------------------------------------------------------------------
+  None
+
+----------------------------------------------------------------------
+MEDICINES
+----------------------------------------------------------------------
+  1. Tr Belladonna 15 ml
+     Strength: 15 ml
+     Dose: 5 ml
+     When to take: three times a day before meals
+     Duration: Not mentioned
+     Instructions: M et ft Solution
+
+  2. Amphogel qsad 120 ml
+     Strength: 120 ml
+     Dose: 5 ml
+     When to take: three times a day before meals
+     Duration: Not mentioned
+     Instructions: M et ft Solution
+
+
+----------------------------------------------------------------------
+ADVICE & FOLLOW-UP
+----------------------------------------------------------------------
+  Advice: Not mentioned
+  Next visit: Not mentioned
+
+----------------------------------------------------------------------
+OTHER DETAILS
+----------------------------------------------------------------------
+  - MFGR: Wyeth
+  - EXP DATE: 12/02
+  - LOT NO: P39K106
+  - FILLED BY: KMT
+  - R NUMBER 10072
+  - S/N 0102-LF-012-6201
+
+----------------------------------------------------------------------
+MISSING DETAILS SUMMARY
+----------------------------------------------------------------------
+  - PATIENT — Age
+  - PATIENT — Gender
+  - HEALTH PROBLEM — Complaints
+  - HEALTH PROBLEM — Diagnosis
+  - ADVICE & FOLLOW-UP — Advice
+  - ADVICE & FOLLOW-UP — Next visit
+  - MEDICINES — Tr Belladonna — Duration
+  - MEDICINES — Amphogel — Duration
+  - TESTS ADVISED

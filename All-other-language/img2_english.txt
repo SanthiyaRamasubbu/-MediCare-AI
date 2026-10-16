@@ -1,0 +1,101 @@
+======================================================================
+  MEDICAL PRESCRIPTION
+======================================================================
+  Image     : img2.jpg
+  Language  : English
+  Read by   : Gemini (gemini-3.1-flash-lite)
+  Translated: Gemini (gemini-3.1-flash-lite)
+  Generated : 2026-10-14 17:55:31
+======================================================================
+----------------------------------------------------------------------
+DOCTOR & CLINIC
+----------------------------------------------------------------------
+  Doctor: Dr. Sanjeev Saxena, M.B.B.S., S.M.O.
+  Clinic / Address: Maharao Bhim Singh Hospital, Kota
+
+----------------------------------------------------------------------
+PATIENT
+----------------------------------------------------------------------
+  Name: Karuna Chouhan
+  Age: 38
+  Gender: Female
+  Date: 17/07/2024
+
+----------------------------------------------------------------------
+HEALTH PROBLEM
+----------------------------------------------------------------------
+  Complaints: Anxiety, Gastric
+  Diagnosis: Not mentioned
+
+----------------------------------------------------------------------
+TESTS ADVISED
+----------------------------------------------------------------------
+  - BP: 130/90
+  - SPO2: 98%
+
+----------------------------------------------------------------------
+MEDICINES
+----------------------------------------------------------------------
+  1. Cap. Rozad
+     Strength: Not mentioned
+     Dose: 1 capsule
+     When to take: Once daily, before meals, at 7 AM
+     Duration: Not mentioned
+     Instructions: AC
+
+  2. T. Ambulox
+     Strength: Not mentioned
+     Dose: 1 tablet
+     When to take: Twice daily
+     Duration: Not mentioned
+     Instructions: BD
+
+  3. T. Petril Plus
+     Strength: Not mentioned
+     Dose: 1 tablet
+     When to take: Once at bedtime
+     Duration: Not mentioned
+     Instructions: OHHS
+
+  4. T. Placida
+     Strength: Not mentioned
+     Dose: 1 tablet
+     When to take: Once daily
+     Duration: Not mentioned
+     Instructions: OD
+
+  5. T. Erozot 40
+     Strength: 40 mg
+     Dose: 1 tablet
+     When to take: Once daily, at 6 PM
+     Duration: Not mentioned
+     Instructions: OD
+
+
+----------------------------------------------------------------------
+ADVICE & FOLLOW-UP
+----------------------------------------------------------------------
+  Advice: Diet, Walk/exercise
+  Next visit: Follow up in 1 month
+
+----------------------------------------------------------------------
+OTHER DETAILS
+----------------------------------------------------------------------
+  - Reg. No. 18819
+  - OPD No: 1102
+  - Mob: 94141-86586
+  - Address: 1-J-26, Vigyan Nagar, Kota 324005 (Raj.)
+
+----------------------------------------------------------------------
+MISSING DETAILS SUMMARY
+----------------------------------------------------------------------
+  - HEALTH PROBLEM — Diagnosis
+  - MEDICINES — Cap. Rozad — Strength
+  - MEDICINES — Cap. Rozad — Duration
+  - MEDICINES — T. Ambulox — Strength
+  - MEDICINES — T. Ambulox — Duration
+  - MEDICINES — T. Petril Plus — Strength
+  - MEDICINES — T. Petril Plus — Duration
+  - MEDICINES — T. Placida — Strength
+  - MEDICINES — T. Placida — Duration
+  - MEDICINES — T. Erozot 40 — Duration
