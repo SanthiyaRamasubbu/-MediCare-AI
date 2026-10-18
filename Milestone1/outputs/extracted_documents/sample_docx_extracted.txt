@@ -1,0 +1,8 @@
+Healthcare Report
+
+This is a sample Word document for the AI Healthcare Project.
+
+Topic: Digital Healthcare
+Purpose: To test whether LangChain can extract text from DOCX files.
+
+Note: This is sample data, not a real medical record.

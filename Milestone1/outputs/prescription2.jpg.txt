@@ -1,0 +1,33 @@
+cp Quest Care Medical Clinic
+
+‘Anand Society, Dindayal Road, Ghatkopar
+
+questcare ‘Mumbai, 368585 . Ph: 08097700800
+Patient: Aakruti Kapoor Mr. Anil Kumar Sharma
+Female, 31 years MDS. (Pune)
+18097700800 Registration No. A-77363
+
+Date: 01-05-2019
+
+Complaint: Full Body Pain, Weakness Feeling
+Observations: High Body Temperature, Reddish eye
+
+Investigations Suggested:
+
++ Cratine
++ CBC Count
+
+Diagnosis: Dengue
+
+Rx
+Medicine Dosage Duration Measure _Instructions
+Tab Rantac 150mg 144 3 days After Meal
+CAP SM FIBRO 104 5 days evant 02
+
+Remarks: Keep measuring body Temp. twice a day.
+
+Next follow-up date: Friday May 03, 2019 5:00 PM
+
+Authorised Signature
+
+This is a computer generated document

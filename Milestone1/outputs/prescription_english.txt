@@ -1,0 +1,29 @@
+MEDICAL PRESCRIPTION
+
+DOCTOR & CLINIC
+Doctor: Jack R. Frost, LCDR, MD, USNR
+Clinic: U.S.S. Neverforgotten (DD 178)
+
+PATIENT
+Name: John R. Doe, HM3, USN
+Age: Not mentioned
+Gender: Not mentioned
+Date: 23 Jan 99
+
+HEALTH PROBLEM
+Complaints: Not mentioned
+Diagnosis: Not mentioned
+
+TESTS ADVISED
+Not mentioned
+
+MEDICINES
+1. Name: Tr Belladonna, Strength: 15 ml, Dose: Not mentioned, When to take: Not mentioned, Duration: Not mentioned, Instructions: Not mentioned
+2. Name: Amphogel qsad, Strength: 120 ml, Dose: 5 ml, When to take: tid a.c. (three times a day before meals), Duration: Not mentioned, Instructions: M et ft Solution (Mix and make a solution)
+
+ADVICE & FOLLOW-UP
+Advice: Not mentioned
+Next visit: Not mentioned
+
+OTHER DETAILS
+MFGR: Wyeth, LOT NO: P39K106, EXP DATE: 12/02, FILLED BY: KMT, R NUMBER: 10072

@@ -1,0 +1,21 @@
+AI Healthcare Project
+
+
+
+INTRODUCTION
+
+Digital healthcare
+
+Document text extraction
+
+LangChain file loaders
+
+
+
+OBJECTIVES
+
+Read PowerPoint content
+
+Extract text
+
+Save the output as a TXT file

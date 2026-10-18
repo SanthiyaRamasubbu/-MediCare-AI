@@ -1,0 +1,8 @@
+langchain-core
+langchain-openai
+langchain-google-genai
+python-dotenv
+openai
+google-genai
+Pillow
+pytesseract

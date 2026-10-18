@@ -1,0 +1,8 @@
+AI Healthcare Project
+
+Patient Name: Sample Patient
+Age: 25
+Symptoms: Fever and headache
+Recommendation: Consult a qualified doctor for medical advice.
+
+This document is created for testing file reading in Python using LangChain.

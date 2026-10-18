@@ -1,0 +1,5 @@
+AI Healthcare — Sample PDF 
+This file is used to test PDF text extraction. 
+Project: AI Healthcare 
+Feature: Reading documents using LangChain 
+Expected result: Extract the text and save it into a TXT file.
