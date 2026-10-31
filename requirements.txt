@@ -1,7 +1,13 @@
 
+flask
+flask-cors
 python-dotenv
-openai
-google-genai
-langchain-core
+requests
+langchain
 langchain-openai
-langchain-google-genai
+langchain-community
+pypdf
+docx2txt
+unstructured[pptx,xlsx]
+openpyxl
+xlrd
