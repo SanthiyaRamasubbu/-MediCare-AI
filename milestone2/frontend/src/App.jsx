@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import medimaxDoctor from "./assets/medimax-doctor.png";
@@ -6,6 +6,8 @@ import "./App.css";
 
 // Flask API used by this React frontend.
 const API = "http://localhost:5000/api";
+const REMINDERS_API = "http://localhost:5001/api/reminders";
+const REMINDERS_WS = "ws://localhost:5001/ws";
 
 async function apiRequest(path, options = {}) {
   const headers = { ...(options.headers || {}) };
@@ -253,9 +255,10 @@ function createReminderDraft() {
     category: "medicine",
     repeatMode: "once",
     specificDays: [],
-    times: [""],
+    times: ["08:00"],
     startDate: reminderLocalDate(),
     endDate: "",
+    dosage: "",
     notes: "",
   };
 }
@@ -265,12 +268,23 @@ function parseReminderNotes(notes) {
   if (raw.startsWith(REMINDER_META_PREFIX)) {
     try {
       const value = JSON.parse(raw.slice(REMINDER_META_PREFIX.length));
-      return { ...value, userNotes: String(value.userNotes || "") };
+      return {
+        ...value,
+        category: value.category || "medicine",
+        repeatMode: value.repeatMode || "once",
+        specificDays: Array.isArray(value.specificDays) ? value.specificDays : [],
+        times: Array.isArray(value.times) ? value.times : [],
+        startDate: value.startDate || "",
+        endDate: value.endDate || "",
+        dosage: value.dosage || "",
+        userNotes: String(value.userNotes || ""),
+        enabled: value.enabled !== false,
+      };
     } catch {
       // Fall through to treating old notes as plain text.
     }
   }
-  return { userNotes: raw, category: "medicine", repeatMode: "once", times: [] };
+  return { category: "medicine", repeatMode: "once", specificDays: [], times: [], startDate: "", endDate: "", dosage: "", userNotes: raw, enabled: true };
 }
 
 function reminderTimes(reminder) {
@@ -355,6 +369,136 @@ function formatReminderDateTime(value, language = "en") {
   if (Number.isNaN(date.getTime())) return String(value).replace("T", " ");
   const locale = language === "hi" ? "hi-IN" : language === "od" ? "or-IN" : "en-IN";
   return date.toLocaleString(locale, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+
+function formatReminderCountdown(targetAt, now = new Date()) {
+  if (!targetAt) return "";
+  const targetDate = new Date(targetAt);
+  const diffMs = targetDate.getTime() - now.getTime();
+  if (diffMs <= 0) return "due now";
+  const diffMins = Math.round(diffMs / 60000);
+  if (diffMins <= 1) return "in 1 min";
+  if (diffMins < 60) return `in ${diffMins} min`;
+  const diffHours = Math.floor(diffMins / 60);
+  const remMins = diffMins % 60;
+  if (diffHours < 24) {
+    return remMins > 0 ? `in ${diffHours} hr ${remMins} min` : `in ${diffHours} hr`;
+  }
+  const diffDays = Math.floor(diffHours / 24);
+  return diffDays === 1 ? "tomorrow" : `in ${diffDays} days`;
+}
+
+function getReminderNextOccurrence(reminder, now = new Date()) {
+  if (reminder?.completed || !isReminderEnabled(reminder)) return null;
+  const metadata = parseReminderNotes(reminder?.notes);
+
+  if (metadata.snoozeUntil) {
+    const snoozeDateObj = new Date(metadata.snoozeUntil);
+    if (!Number.isNaN(snoozeDateObj.getTime()) && snoozeDateObj > now) {
+      const sh = String(snoozeDateObj.getHours()).padStart(2, "0");
+      const sm = String(snoozeDateObj.getMinutes()).padStart(2, "0");
+      const sDate = reminderLocalDate(snoozeDateObj);
+      const targetTime = metadata.snoozedTime || `${sh}:${sm}`;
+      const targetDate = metadata.snoozedDate || sDate;
+      const isLogged = (reminder.logs || []).some(
+        (l) => l.scheduledDate === targetDate && l.scheduledTime === targetTime && (l.status === "taken" || l.status === "skipped")
+      );
+      if (!isLogged) {
+        return {
+          nextAt: metadata.snoozeUntil,
+          time: `${sh}:${sm}`,
+          date: sDate,
+          snoozed: true,
+        };
+      }
+    }
+  }
+
+  const startDate = metadata.startDate || String(reminder?.dueAt || "").slice(0, 10);
+  if (!startDate) return null;
+  const times = reminderTimes(reminder);
+  if (!times.length) return null;
+  const today = reminderLocalDate(now);
+  for (let offset = 0; offset <= 365; offset += 1) {
+    const targetDate = reminderLocalDate(shiftedReminderDate(new Date(`${today}T12:00:00`), offset));
+    if (metadata.endDate && targetDate > metadata.endDate) break;
+    if (targetDate < startDate || !reminderRunsOnDate(reminder, targetDate)) continue;
+    for (const time of times) {
+      const candidateAt = `${targetDate}T${time}:00`;
+      const candidateDate = new Date(candidateAt);
+      if (candidateDate < now) continue;
+      const isLogged = (reminder.logs || []).some(
+        (l) => l.scheduledDate === targetDate && l.scheduledTime === time && (l.status === "taken" || l.status === "skipped")
+      );
+      if (isLogged) continue;
+      return { nextAt: candidateAt, time, date: targetDate };
+    }
+  }
+  return null;
+}
+
+function playReminderChime() {
+  try {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContext) return;
+    const ctx = new AudioContext();
+    const now = ctx.currentTime;
+    const osc1 = ctx.createOscillator();
+    const gain1 = ctx.createGain();
+    osc1.type = "sine";
+    osc1.frequency.setValueAtTime(587.33, now);
+    gain1.gain.setValueAtTime(0.25, now);
+    gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+    osc1.connect(gain1);
+    gain1.connect(ctx.destination);
+    osc1.start(now);
+    osc1.stop(now + 0.5);
+
+    const osc2 = ctx.createOscillator();
+    const gain2 = ctx.createGain();
+    osc2.type = "sine";
+    osc2.frequency.setValueAtTime(880.00, now + 0.18);
+    gain2.gain.setValueAtTime(0.25, now + 0.18);
+    gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.8);
+    osc2.connect(gain2);
+    gain2.connect(ctx.destination);
+    osc2.start(now + 0.18);
+    osc2.stop(now + 0.8);
+  } catch {
+    // audio policy
+  }
+}
+
+function renderCategoryIcon(category) {
+  if (category === "appointment") {
+    return (
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M12 4v16M4 12h16"/>
+      </svg>
+    );
+  }
+  if (category === "test") {
+    return (
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M10 2v7.31L4.1 20.1a2 2 0 0 0 1.7 2.9h12.4a2 2 0 0 0 1.7-2.9L14 9.31V2"/>
+        <path d="M8.5 2h7"/>
+      </svg>
+    );
+  }
+  if (category === "other") {
+    return (
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/>
+        <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/>
+      <path d="m8.5 8.5 7 7"/>
+    </svg>
+  );
 }
 
 // REMINDER_TIME_PRESCRIPTION_FIX_V2: deduplicate medicine names across saved documents
@@ -508,9 +652,15 @@ function FormattedMessage({ content }) {
       continue;
     }
 
-    const heading = trimmed.match(/^(#{1,3})\s+(.+)$/);
+    const heading = trimmed.match(/^(#{1,6})\s+(.+?)(?:\s+#+)?$/);
     if (heading) {
-      blocks.push(<h3 key={`heading-${index}`}>{renderInlineMarkdown(heading[2], `h-${index}`)}</h3>);
+      const level = heading[1].length;
+      const HeadingTag = level <= 2 ? "h2" : level === 3 ? "h3" : "h4";
+      blocks.push(
+        <HeadingTag className={`formatted-heading-${level}`} key={`heading-${index}`}>
+          {renderInlineMarkdown(heading[2], `h-${index}`)}
+        </HeadingTag>,
+      );
       index += 1;
       continue;
     }
@@ -732,6 +882,11 @@ function ChatWorkspace({ patient, language, onLanguageChange, onLogout }) {
   const [selectedPrescriptionMedicine, setSelectedPrescriptionMedicine] = useState("");
   const [reminderDayOffset, setReminderDayOffset] = useState(0);
   const [savingReminder, setSavingReminder] = useState(false);
+  const [duePopup, setDuePopup] = useState(null);
+  const [notificationPermission, setNotificationPermission] = useState(() => (typeof window !== "undefined" && "Notification" in window ? Notification.permission : "default"));
+  const [currentTime, setCurrentTime] = useState(() => new Date());
+  const notifiedClientCacheRef = useRef(new Set());
+  const [customTimeInput, setCustomTimeInput] = useState("12:00");
   const [copiedMessageId, setCopiedMessageId] = useState(null);
   const [statusNotice, setStatusNotice] = useState("");
   const [emergencyLocation, setEmergencyLocation] = useState(null);
@@ -749,6 +904,7 @@ function ChatWorkspace({ patient, language, onLanguageChange, onLogout }) {
   const [emergencySpeaking, setEmergencySpeaking] = useState(false);
   const [emergencyGuidanceNotice, setEmergencyGuidanceNotice] = useState("");
   const messagesEndRef = useRef(null);
+  const chatConversationScrollRef = useRef(null);
   const composerRef = useRef(null);
   const chatFileInputRef = useRef(null);
   const docsFileInputRef = useRef(null);
@@ -811,9 +967,32 @@ function ChatWorkspace({ patient, language, onLanguageChange, onLogout }) {
     return () => { cancelled = true; };
   }, [activeConversationId]);
 
+  const scrollToBottom = useCallback((smooth = false) => {
+    const doScroll = () => {
+      if (chatConversationScrollRef.current) {
+        chatConversationScrollRef.current.scrollTop = chatConversationScrollRef.current.scrollHeight;
+      }
+      if (messagesEndRef.current) {
+        messagesEndRef.current.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "end" });
+      }
+    };
+    doScroll();
+    requestAnimationFrame(doScroll);
+    setTimeout(doScroll, 40);
+    setTimeout(doScroll, 120);
+  }, []);
+
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages, loadingMessages, sending, localUploadItems.length, documents.length, activeAttachments.length]);
+    if (activeTab === "chat") {
+      scrollToBottom(false);
+    }
+  }, [activeTab, scrollToBottom]);
+
+  useEffect(() => {
+    if (activeTab === "chat") {
+      scrollToBottom(true);
+    }
+  }, [activeTab, messages, loadingMessages, sending, localUploadItems.length, documents.length, activeAttachments.length, scrollToBottom]);
 
   useEffect(() => {
     if (!["documents", "reminders"].includes(activeTab)) return;
@@ -890,15 +1069,196 @@ function ChatWorkspace({ patient, language, onLanguageChange, onLogout }) {
     return () => { cancelled = true; window.clearInterval(timer); };
   }, [documentDetails?.id, documentDetails?.processingStatus]);
 
+  const triggerDueAlert = useCallback((data) => {
+    const reminderId = data.id || data.reminder?.id;
+    const cacheKey = data.snoozeKey
+      ? `${reminderId}_${data.date}_${data.time}_snooze_${data.snoozeKey}`
+      : `${reminderId}_${data.date}_${data.time}`;
+    if (notifiedClientCacheRef.current.has(cacheKey)) return;
+    notifiedClientCacheRef.current.add(cacheKey);
+
+    playReminderChime();
+    setDuePopup({
+      reminder: data.reminder || { id: reminderId, title: data.title },
+      id: reminderId,
+      title: data.title || data.reminder?.title || "Medicine reminder",
+      dosage: data.dosage || data.reminder?.dosage || "",
+      time: data.time,
+      date: data.date,
+    });
+
+    if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
+      try {
+        const notif = new Notification(`TIME TO TAKE YOUR MEDICINE · ${formatReminderTime(data.time, language)}`, {
+          body: `${data.title || data.reminder?.title || "Medication"} — ${data.dosage || data.reminder?.dosage || "Scheduled medication"}`,
+          icon: "/favicon.svg",
+        });
+        notif.onclick = () => {
+          window.focus();
+          setActiveTab("reminders");
+        };
+      } catch (err) {
+        console.warn("Notification error:", err);
+      }
+    }
+  }, [language]);
+
   useEffect(() => {
-    if (activeTab !== "reminders") return;
-    let cancelled = false;
-    apiRequest("/reminders")
-      .then((result) => { if (!cancelled) setReminders(result.reminders || []); })
-      .catch((error) => { if (!cancelled) setChatError(error.message || workspaceCopy.en.loadError); })
-      .finally(() => { if (!cancelled) setLoadingReminders(false); });
-    return () => { cancelled = true; };
+    const timer = setInterval(() => setCurrentTime(new Date()), 5000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // Client-side dual-defense watcher: checks if any reminder is due right now
+  useEffect(() => {
+    if (!reminders || !reminders.length) return;
+    const today = reminderLocalDate(currentTime);
+    const hours = String(currentTime.getHours()).padStart(2, "0");
+    const minutes = String(currentTime.getMinutes()).padStart(2, "0");
+    const currentTimeStr = `${hours}:${minutes}`;
+    const weekday = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"][currentTime.getDay()];
+
+    for (const reminder of reminders) {
+      if (reminder.completed || !isReminderEnabled(reminder)) continue;
+      const metadata = parseReminderNotes(reminder.notes);
+      const startDate = metadata.startDate || String(reminder.dueAt || "").slice(0, 10);
+      if (today < startDate) continue;
+      if (metadata.endDate && today > metadata.endDate) continue;
+
+      if (metadata.repeatMode === "once" && today !== startDate) continue;
+      if (metadata.repeatMode === "specific") {
+        if (!Array.isArray(metadata.specificDays) || !metadata.specificDays.includes(weekday)) continue;
+      }
+
+      const times = reminderTimes(reminder);
+      if (metadata.snoozeUntil) {
+        const snoozeDateObj = new Date(metadata.snoozeUntil);
+        if (snoozeDateObj > currentTime) continue;
+
+        const snoozeDiffMs = currentTime.getTime() - snoozeDateObj.getTime();
+        if (snoozeDiffMs >= 0 && snoozeDiffMs <= 2 * 60 * 1000) {
+          const targetTime = metadata.snoozedTime || times[0] || currentTimeStr;
+          const targetDate = metadata.snoozedDate || today;
+          const isLogged = (reminder.logs || []).some(
+            (l) => l.scheduledDate === targetDate && l.scheduledTime === targetTime && (l.status === "taken" || l.status === "skipped")
+          );
+          if (!isLogged) {
+            triggerDueAlert({
+              reminder,
+              id: reminder.id,
+              title: reminder.title,
+              dosage: metadata.dosage || metadata.userNotes || "",
+              time: targetTime,
+              date: targetDate,
+              snoozeKey: metadata.snoozeUntil,
+            });
+          }
+        }
+        continue;
+      }
+
+      for (const time of times) {
+        const [th, tm] = time.split(":").map(Number);
+        const diffMins = (currentTime.getHours() * 60 + currentTime.getMinutes()) - (th * 60 + tm);
+        if (diffMins >= 0 && diffMins <= 2) {
+          const cacheKey = `${reminder.id}_${today}_${time}`;
+          if (notifiedClientCacheRef.current.has(cacheKey)) continue;
+
+          const isLogged = (reminder.logs || []).some(
+            (l) => l.scheduledDate === today && l.scheduledTime === time && (l.status === "taken" || l.status === "skipped")
+          );
+          if (isLogged) continue;
+
+          triggerDueAlert({
+            reminder,
+            id: reminder.id,
+            title: reminder.title,
+            dosage: metadata.dosage || metadata.userNotes || "",
+            time,
+            date: today,
+          });
+        }
+      }
+    }
+  }, [currentTime, reminders, triggerDueAlert]);
+
+  useEffect(() => {
+    if (!patient?.id) return;
+    loadReminders();
+  }, [patient?.id]);
+
+  useEffect(() => {
+    if (activeTab === "reminders") {
+      loadReminders();
+    }
   }, [activeTab]);
+
+  useEffect(() => {
+    if (!patient?.id) return;
+    let ws = null;
+    let pingInterval = null;
+    let reconnectTimeout = null;
+    let isDisposed = false;
+
+    async function connectWs() {
+      if (isDisposed) return;
+      try {
+        const ticket = await getReminderAuthTicket();
+        if (isDisposed) return;
+        ws = new WebSocket(`${REMINDERS_WS}?ticket=${encodeURIComponent(ticket)}`);
+        ws.onopen = () => {
+          console.log("[Reminders WS] Connected");
+          pingInterval = setInterval(() => {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+              ws.send(JSON.stringify({ type: "PING" }));
+            }
+          }, 25000);
+        };
+
+        ws.onmessage = (event) => {
+          try {
+            const data = JSON.parse(event.data);
+            if (data.type === "REMINDER_CREATED") {
+              setReminders((current) => {
+                const exists = current.some((r) => r.id === data.reminder.id);
+                return exists ? current.map((r) => r.id === data.reminder.id ? data.reminder : r) : [data.reminder, ...current];
+              });
+            } else if (data.type === "REMINDER_UPDATED" || data.type === "REMINDER_TAKEN" || data.type === "REMINDER_SKIPPED" || data.type === "REMINDER_UNDO" || data.type === "REMINDER_SNOOZED") {
+              setReminders((current) => current.map((r) => r.id === data.reminder.id ? data.reminder : r));
+            } else if (data.type === "REMINDER_DELETED") {
+              setReminders((current) => current.filter((r) => r.id !== data.reminderId));
+            } else if (data.type === "REMINDER_DUE") {
+              if (data.reminder?.id) {
+                setReminders((current) => current.map((r) => (r.id === data.reminder.id ? data.reminder : r)));
+              }
+              triggerDueAlert(data);
+            }
+          } catch (err) {
+            console.error("[Reminders WS Message Error]", err);
+          }
+        };
+
+        ws.onclose = () => {
+          clearInterval(pingInterval);
+          if (!isDisposed) reconnectTimeout = setTimeout(connectWs, 3000);
+        };
+
+        ws.onerror = () => {
+          if (ws) ws.close();
+        };
+      } catch (err) {
+        if (!isDisposed) reconnectTimeout = setTimeout(connectWs, 3000);
+      }
+    }
+
+    connectWs();
+
+    return () => {
+      isDisposed = true;
+      clearInterval(pingInterval);
+      clearTimeout(reconnectTimeout);
+      if (ws) ws.close();
+    };
+  }, [patient?.id, language]);
 
   useEffect(() => () => {
     if (recordingTimeoutRef.current) window.clearTimeout(recordingTimeoutRef.current);
@@ -1048,43 +1408,73 @@ async function removeConversation(conversation) {
   async function sendMessage(rawContent = draft, options = {}) {
     const content = String(rawContent || "").trim();
     if (!content || sending) return;
+
     setSending(true);
     setChatError("");
     setStatusNotice("");
-    let conversationId = activeConversationId;
+
+    // A quick action can explicitly target the conversation from which its
+    // document IDs were collected. Ordinary messages use the active chat.
+    let conversationId = options.conversationId ?? activeConversationId;
     const wasNewConversation = conversationId == null;
+
     try {
       if (conversationId == null) {
         conversationId = await createConversation(false);
       }
-      // Quick actions can reuse documents already linked to this conversation.
-      // Ordinary messages still send only the files currently attached in the composer.
+
+      // Never send optimistic/local upload IDs to the API.
       const requestAttachmentIds = Array.isArray(options.attachmentIds)
-        ? options.attachmentIds
-        : activeAttachments.map((item) => item.id);
+         ? [
+         ...new Set(
+         options.attachmentIds
+          .map((id) => Number(id))
+          .filter((id) => Number.isInteger(id) && id > 0)
+      ),
+    ]
+  : activeAttachments
+      .map((item) => Number(item.id))
+      .filter((id) => Number.isInteger(id) && id > 0);
+
+
+      const requestBody = {
+        content,
+        displayContent: options.displayContent || content,
+        language,
+        attachmentIds: requestAttachmentIds,
+        quickAction: options.quickAction || null,
+      };
+
+      // Development verification: inspect the exact IDs sent in the request.
+      if (import.meta.env.DEV) {
+        console.debug("[Healthcare Chat] POST reply", {
+          conversationId,
+          quickAction: requestBody.quickAction,
+          attachmentIds: requestBody.attachmentIds,
+        });
+      }
+
       const result = await apiRequest(`/chat/conversations/${conversationId}/reply`, {
         method: "POST",
-        body: JSON.stringify({
-          content,
-          displayContent: options.displayContent || content,
-          language,
-          attachmentIds: requestAttachmentIds,
-          quickAction: options.quickAction || null,
-        }),
+        body: JSON.stringify(requestBody),
       });
+
       setActiveConversationId(conversationId);
-      setMessages((current) => wasNewConversation ? (result.messages || []) : [...current, ...(result.messages || [])]);
+      setMessages((current) => wasNewConversation
+        ? (result.messages || [])
+        : [...current, ...(result.messages || [])]);
       setDraft("");
       setActiveAttachments([]);
       await refreshConversations();
-      // Refresh document-to-conversation links written by the backend on this reply.
-      // This keeps later quick actions able to reuse a previously selected document.
+
+      // Refresh document-to-conversation links written by the backend.
       try {
         const documentResult = await apiRequest("/documents");
         setDocuments(documentResult.documents || []);
       } catch {
-        // A chat reply should remain successful even if document history refresh fails.
+        // A successful chat reply should not fail because history refresh failed.
       }
+
       if (activeTab !== "chat") setActiveTab("chat");
     } catch (error) {
       setChatError(error.message || ui.saveError);
@@ -1100,10 +1490,12 @@ async function removeConversation(conversation) {
       : "Use the most recent substantive assistant answer and the relevant earlier conversation as context. If the request needs a prescription and none is present, ask the patient to attach one.";
     const instructions = {
       simple: `Perform the Explain simply action in ${languageName}. ${target} Explain the relevant source in plain language with short paragraphs and clearly highlighted key points. Preserve warnings and uncertainty.`,
-      translate: `Perform the Translate action into ${languageName}. ${target} Translate the relevant source faithfully. Preserve medicine names, numbers, units, dosage instructions, dates, and warnings; do not add facts.`,
+      translate: language === "en"
+        ? `Perform the Translate action. Translate the attached medical document/prescription faithfully into Hindi (हिंदी) with clear explanation, preserving medicine names, numbers, units, and dosage instructions accurately. ${target}`
+        : `Perform the Translate action into ${languageName}. ${target} Translate the relevant source faithfully. Preserve medicine names, numbers, units, dosage instructions, dates, and warnings; do not add facts.`,
       timetable: `Perform the Medicine timetable action in ${languageName}. ${target} Extract a medicine timetable only when a prescription or explicit medication instructions are present. Use a properly formatted Markdown table with columns Medicine, Dose, Frequency, Timing, and Duration. Copy only details explicitly supported by the source; for missing details write “Not specified”. If the attached document is not a prescription or contains no medicine instructions, clearly say that no prescription instructions were found and ask the patient to upload a clear prescription. Do not respond with a generic out-of-scope refusal and do not invent any dose or schedule.`,
       precautions: `Perform the Precautions action in ${languageName}. ${target} List only relevant precautions, warnings, and items that the patient should confirm with a qualified clinician. Do not invent prescription facts or give a definitive diagnosis.`,
-      summarize: `Perform the Summarize action in ${languageName}. ${target} Summarize the attached document(s) first, not the last assistant answer, when document context is available. Give 4–6 concise bullet points, preserve important dates, findings, instructions, and warnings, and mention when information is unclear. If no document is available, summarize the most recent substantive assistant answer instead.`,
+      summarize: `Perform the Summarize action in ${languageName}. ${target} Summarize the attached document(s) first, not the last assistant answer, when document context is available. Give 4–6 concise bullet points, preserve important dates, findings, instructions, and warnings, and mention when information is unclear. If no document is available, summarize the most recent substantive assistant answer instead`,
     };
     return instructions[action];
   }
@@ -1117,26 +1509,54 @@ async function removeConversation(conversation) {
       summarize: ui.summarize,
     };
 
-    // The selected attachment is cleared after a message is sent, but the file remains
-    // in My documents and is linked to its conversation. Reuse that file for quick actions.
-    const validAttachment = (item) => Number.isFinite(Number(item?.id)) && Number(item.id) > 0;
-    const activeIds = new Set(activeAttachments.filter(validAttachment).map((item) => String(item.id)));
-    const conversationDocuments = activeConversationId == null
+    // Normalize both API naming styles. Some responses expose conversationId,
+    // while others expose conversation_id.
+    const getConversationId = (item) => item?.conversationId ?? item?.conversation_id ?? null;
+    const isPersistedDocument = (item) => {
+      const id = Number(item?.id);
+      return Number.isInteger(id) && id > 0 && !item?.localUpload;
+    };
+
+    const currentConversationId = activeConversationId;
+    const validActiveAttachments = activeAttachments.filter(isPersistedDocument);
+    const activeIds = new Set(validActiveAttachments.map((item) => String(item.id)));
+
+    const linkedDocuments = currentConversationId == null
       ? []
-      : documents.filter((item) => String(item.conversationId) === String(activeConversationId));
+      : documents.filter((item) =>
+          String(getConversationId(item)) === String(currentConversationId)
+          && isPersistedDocument(item)
+        );
+
+    // Prioritize explicitly attached files, then add documents linked to this
+    // conversation. Deduplicate and cap to the backend's five-file limit.
     const targetDocuments = [
-      ...activeAttachments.filter(validAttachment),
-      ...conversationDocuments.filter((item) => !activeIds.has(String(item.id))),
+      ...validActiveAttachments,
+      ...linkedDocuments.filter((item) => !activeIds.has(String(item.id))),
     ].slice(0, 5);
-    const attachmentIds = [...new Set(targetDocuments.map((item) => Number(item.id)))];
+
+    const attachmentIds = [...new Set(
+      targetDocuments
+        .map((item) => Number(item.id))
+        .filter((id) => Number.isInteger(id) && id > 0)
+    )];
+
+    if (import.meta.env.DEV) {
+      console.debug("[Healthcare Chat] Quick action selected", {
+        action,
+        conversationId: currentConversationId,
+        attachmentIds,
+        documentCount: targetDocuments.length,
+      });
+    }
 
     sendMessage(buildQuickActionPrompt(action, attachmentIds.length > 0), {
+      conversationId: currentConversationId,
       displayContent: labels[action] || action,
       attachmentIds,
       quickAction: action,
     });
   }
-
   async function uploadFiles(fileList, attachToChat) {
     const files = Array.from(fileList || []);
     if (!files.length || uploading) return;
@@ -1429,9 +1849,92 @@ async function removeConversation(conversation) {
     }
   }
 
+  async function getReminderAuthTicket() {
+    const response = await fetch(`${API}/reminders/auth-ticket`, {
+      method: "POST",
+      credentials: "include",
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.ticket) {
+      throw new Error(data.message || data.error || "Unable to authorize reminders.");
+    }
+    return data.ticket;
+  }
+
+  async function reminderApiRequest(path, options = {}) {
+    const headers = { ...(options.headers || {}) };
+    if (options.body && !(options.body instanceof FormData) && !headers["Content-Type"]) {
+      headers["Content-Type"] = "application/json";
+    }
+    const ticket = await getReminderAuthTicket();
+    headers.Authorization = `Bearer ${ticket}`;
+    const response = await fetch(`${REMINDERS_API}${path}`, {
+      ...options,
+      headers,
+      credentials: "include",
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.message || data.error || `Reminder request failed (${response.status})`);
+    }
+    return data;
+  }
+
   async function loadReminders() {
-    const result = await apiRequest("/reminders");
-    setReminders(result.reminders || []);
+    try {
+      setLoadingReminders(true);
+      const result = await reminderApiRequest("");
+      setReminders(result.reminders || []);
+    } catch (error) {
+      console.warn("Could not load reminders:", error.message);
+    } finally {
+      setLoadingReminders(false);
+    }
+  }
+
+  function requestNotificationPermission() {
+    if (typeof window !== "undefined" && "Notification" in window) {
+      Notification.requestPermission().then((perm) => {
+        setNotificationPermission(perm);
+        if (perm === "granted") {
+          new Notification("Medication Reminders", {
+            body: "Browser notifications are now enabled! You will be notified when reminders are due.",
+            icon: "/favicon.svg",
+          });
+        }
+      });
+    }
+  }
+
+  function sendTestNotification() {
+    const now = new Date();
+    const hours = String(now.getHours()).padStart(2, "0");
+    const minutes = String(now.getMinutes()).padStart(2, "0");
+    const timeStr = `${hours}:${minutes}`;
+    const firstActive = reminders.find((r) => isReminderEnabled(r) && !r.completed);
+    const title = firstActive?.title || "pan 40";
+    const meta = firstActive ? parseReminderNotes(firstActive.notes) : null;
+    const dosage = meta?.dosage || meta?.userNotes || "1 tablet • Before meals";
+
+    playReminderChime();
+    if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
+      try {
+        new Notification(`TIME TO TAKE YOUR MEDICINE · ${formatReminderTime(timeStr, language)}`, {
+          body: `${title} — ${dosage}`,
+          icon: "/favicon.svg",
+        });
+      } catch (err) {
+        console.warn("Notification error:", err);
+      }
+    }
+    setDuePopup({
+      reminder: firstActive || { id: 9999, title },
+      id: firstActive?.id || 9999,
+      title,
+      dosage,
+      time: timeStr,
+      date: reminderLocalDate(),
+    });
   }
 
   async function saveReminder(event) {
@@ -1450,31 +1953,24 @@ async function removeConversation(conversation) {
     }
     setSavingReminder(true);
     setChatError("");
-    const editingReminder = editingReminderId ? reminders.find((item) => String(item.id) === String(editingReminderId)) : null;
-    const previousMetadata = editingReminder ? parseReminderNotes(editingReminder.notes) : {};
-    const metadata = {
-      version: 1,
-      enabled: previousMetadata.enabled !== false,
+
+    const payload = {
+      title,
       category: reminderDraft.category || "medicine",
       repeatMode: reminderDraft.repeatMode || "once",
       specificDays: reminderDraft.repeatMode === "specific" ? reminderDraft.specificDays || [] : [],
-      times: times.slice(0, 5),
+      times,
       startDate,
       endDate: reminderDraft.endDate || "",
-      userNotes: String(reminderDraft.notes || "").trim().slice(0, 160),
+      dosage: String(reminderDraft.dosage || reminderDraft.notes || "").trim(),
+      userNotes: String(reminderDraft.notes || "").trim(),
     };
-    // Existing Flask storage keeps one due_at value and a notes string. Store the new
-    // settings inside notes so this UI step remains compatible with the current API.
-    const payload = {
-      title,
-      dueAt: `${startDate}T${times[0]}`,
-      notes: `${REMINDER_META_PREFIX}${JSON.stringify(metadata)}`,
-    };
+
     try {
       if (editingReminderId) {
-        await apiRequest(`/reminders/${editingReminderId}`, { method: "PATCH", body: JSON.stringify(payload) });
+        await reminderApiRequest(`/${editingReminderId}`, { method: "PUT", body: JSON.stringify(payload) });
       } else {
-        await apiRequest("/reminders", { method: "POST", body: JSON.stringify(payload) });
+        await reminderApiRequest("", { method: "POST", body: JSON.stringify(payload) });
       }
       setReminderDraft(createReminderDraft());
       setSelectedPrescriptionMedicine("");
@@ -1482,7 +1978,7 @@ async function removeConversation(conversation) {
       setReminderModalOpen(false);
       setReminderDayOffset(0);
       await loadReminders();
-      setStatusNotice(ui.reminderSaved);
+      setStatusNotice(ui.reminderSaved || "Reminder saved successfully.");
     } catch (error) {
       setChatError(error.message || "Could not save reminder.");
     } finally {
@@ -1500,9 +1996,10 @@ async function removeConversation(conversation) {
       category: metadata.category || "medicine",
       repeatMode: metadata.repeatMode || "once",
       specificDays: Array.isArray(metadata.specificDays) ? metadata.specificDays : [],
-      times: reminderTimes(reminder).length ? reminderTimes(reminder) : [String(reminder.dueAt || "").slice(11, 16) || ""],
+      times: reminderTimes(reminder).length ? reminderTimes(reminder) : [String(reminder.dueAt || "").slice(11, 16) || "08:00"],
       startDate: metadata.startDate || dueDate || reminderLocalDate(),
       endDate: metadata.endDate || "",
+      dosage: metadata.dosage || "",
       notes: String(metadata.userNotes || "").slice(0, 160),
     });
     setReminderModalOpen(true);
@@ -1511,16 +2008,12 @@ async function removeConversation(conversation) {
   }
 
   async function setReminderEnabled(reminder) {
-    const metadata = parseReminderNotes(reminder.notes);
-    const enabled = !isReminderEnabled(reminder);
-    const nextMetadata = { ...metadata, version: 1, enabled, userNotes: String(metadata.userNotes || "").slice(0, 160) };
     try {
-      await apiRequest(`/reminders/${reminder.id}`, {
+      await reminderApiRequest(`/${reminder.id}/toggle`, {
         method: "PATCH",
-        body: JSON.stringify({ notes: `${REMINDER_META_PREFIX}${JSON.stringify(nextMetadata)}` }),
+        body: JSON.stringify({ enabled: !isReminderEnabled(reminder) }),
       });
       await loadReminders();
-      setStatusNotice(enabled ? (reminderText.enabled || "Reminder enabled") : (reminderText.disabled || "Reminder disabled"));
     } catch (error) {
       setChatError(error.message || "Could not change reminder status.");
     }
@@ -1536,11 +2029,9 @@ async function removeConversation(conversation) {
   function addReminderTime(value) {
     setReminderDraft((current) => {
       const currentTimes = current.times || [];
-      if (currentTimes.length >= 5) return current;
-      if (!value) return { ...current, times: [...currentTimes, ""] };
+      if (!value) return current;
       const filledTimes = currentTimes.filter(Boolean);
-      if (filledTimes.includes(value) || filledTimes.length >= 5) return current;
-      // Choosing a shortcut fills the untouched blank first field rather than leaving an empty required time.
+      if (filledTimes.includes(value)) return current;
       return { ...current, times: [...filledTimes, value] };
     });
   }
@@ -1554,21 +2045,65 @@ async function removeConversation(conversation) {
     }));
   }
 
-  async function markReminder(reminder) {
+  async function takeReminder(reminder, scheduledDate, scheduledTime) {
     try {
-      await apiRequest(`/reminders/${reminder.id}`, {
-        method: "PATCH",
-        body: JSON.stringify({ completed: !reminder.completed }),
+      await reminderApiRequest(`/${reminder.id}/take`, {
+        method: "POST",
+        body: JSON.stringify({ date: scheduledDate, time: scheduledTime }),
       });
       await loadReminders();
     } catch (error) {
-      setChatError(error.message || "Could not update reminder.");
+      setChatError(error.message || "Could not mark reminder as taken.");
+    }
+  }
+
+  async function skipReminder(reminder, scheduledDate, scheduledTime) {
+    try {
+      await reminderApiRequest(`/${reminder.id}/skip`, {
+        method: "POST",
+        body: JSON.stringify({ date: scheduledDate, time: scheduledTime }),
+      });
+      await loadReminders();
+    } catch (error) {
+      setChatError(error.message || "Could not skip reminder.");
+    }
+  }
+
+  async function undoReminder(reminder, scheduledDate, scheduledTime) {
+    try {
+      await reminderApiRequest(`/${reminder.id}/undo`, {
+        method: "POST",
+        body: JSON.stringify({ date: scheduledDate, time: scheduledTime }),
+      });
+      await loadReminders();
+    } catch (error) {
+      setChatError(error.message || "Could not undo reminder.");
+    }
+  }
+
+  async function snoozeReminder(reminderId, minutes = 10, time = null, date = null) {
+    try {
+      for (const key of Array.from(notifiedClientCacheRef.current)) {
+        if (key.startsWith(`${reminderId}_`)) {
+          notifiedClientCacheRef.current.delete(key);
+        }
+      }
+      const data = await reminderApiRequest(`/${reminderId}/snooze`, {
+        method: "POST",
+        body: JSON.stringify({ minutes, time, date }),
+      });
+      if (data?.reminder?.id) {
+        setReminders((current) => current.map((r) => (r.id === data.reminder.id ? data.reminder : r)));
+      }
+      await loadReminders();
+    } catch (error) {
+      setChatError(error.message || "Could not snooze reminder.");
     }
   }
 
   async function deleteReminder(reminder) {
     try {
-      await apiRequest(`/reminders/${reminder.id}`, { method: "DELETE" });
+      await reminderApiRequest(`/${reminder.id}`, { method: "DELETE" });
       setReminders((current) => current.filter((item) => item.id !== reminder.id));
     } catch (error) {
       setChatError(error.message || "Could not delete reminder.");
@@ -1785,6 +2320,26 @@ async function removeConversation(conversation) {
     ? `https://www.google.com/maps/search/hospitals+clinics+pharmacies/@${emergencyLocation.lat},${emergencyLocation.lon},14z`
     : "";
 
+  const openReminderForPlace = useCallback((place) => {
+    if (!place) return;
+    const isPharmacy = place.category === "pharmacy";
+    const category = isPharmacy ? "medicine" : "appointment";
+    const title = isPharmacy ? `Pharmacy visit: ${place.name}` : `Appointment: ${place.name}`;
+    const notes = [place.address, place.phone ? `Tel: ${place.phone}` : ""].filter(Boolean).join(" · ");
+    setEditingReminderId(null);
+    setReminderDraft({
+      ...createReminderDraft(),
+      category,
+      title: title.slice(0, 150),
+      notes: notes.slice(0, 160),
+    });
+    setSelectedPrescriptionMedicine("");
+    setActiveTab("reminders");
+    setReminderModalOpen(true);
+    setChatError("");
+    setStatusNotice("");
+  }, []);
+
   useEffect(() => {
     if (activeTab !== "emergency" || !emergencyLocation || !emergencyMapElementRef.current) return undefined;
 
@@ -1833,12 +2388,24 @@ async function removeConversation(conversation) {
         const actionRow = document.createElement("div");
         actionRow.className = "emergency-map-popup-actions";
         actions.forEach((action) => {
-          const link = document.createElement("a");
-          link.href = action.href;
-          link.textContent = action.label;
-          link.target = "_blank";
-          link.rel = "noopener noreferrer";
-          actionRow.appendChild(link);
+          if (action.onClick) {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "emergency-map-popup-reminder-btn";
+            btn.textContent = action.label;
+            btn.addEventListener("click", (e) => {
+              e.preventDefault();
+              action.onClick();
+            });
+            actionRow.appendChild(btn);
+          } else {
+            const link = document.createElement("a");
+            link.href = action.href;
+            link.textContent = action.label;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            actionRow.appendChild(link);
+          }
         });
         root.appendChild(actionRow);
       }
@@ -1883,6 +2450,7 @@ async function removeConversation(conversation) {
       ], [
         { label: emergencyUi.directions, href: directionsUrl },
         { label: emergencyUi.map, href: placeMapUrl },
+        { label: `⏰ ${reminderText.setReminder || "Set reminder"}`, onClick: () => openReminderForPlace(place) },
       ]));
       marker.addTo(markerLayer);
       bounds.push([place.lat, place.lon]);
@@ -1893,15 +2461,79 @@ async function removeConversation(conversation) {
     } else {
       map.setView([emergencyLocation.lat, emergencyLocation.lon], 14, { animate: false });
     }
-  }, [activeTab, emergencyLocation?.lat, emergencyLocation?.lon, emergencyLocation?.label, emergencyPlaces, emergencyFilter, emergencyUi]);
+  }, [activeTab, emergencyLocation?.lat, emergencyLocation?.lon, emergencyLocation?.label, emergencyPlaces, emergencyFilter, emergencyUi, openReminderForPlace, reminderText]);
   const reminderScheduleDate = reminderLocalDate(shiftedReminderDate(new Date(), reminderDayOffset));
-  const remindersForSelectedDate = reminders.filter((item) => isReminderEnabled(item) && reminderRunsOnDate(item, reminderScheduleDate));
-  const remindersTakenForSelectedDate = remindersForSelectedDate.filter((item) => item.completed).length;
-  const nextReminder = findNextReminderOccurrence(reminders);
+  const selectedDateHeading = reminderDayOffset === 0
+    ? reminderText.todaySchedule
+    : reminderDayOffset === 1
+      ? (language === "hi" ? "कल की समय-सारणी" : language === "od" ? "ଆସନ୍ତାକାଲିର ସୂଚୀ" : "Tomorrow's schedule")
+      : reminderDayOffset === -1
+        ? (language === "hi" ? "बीते कल की समय-सारणी" : language === "od" ? "ଗତକାଲିର ସୂଚୀ" : "Yesterday's schedule")
+        : `${formatReminderDate(reminderScheduleDate, language)} ${language === "hi" ? "की समय-सारणी" : language === "od" ? "ର ସୂଚୀ" : "schedule"}`;
+
+  // Build chronological occurrences for the selected date
+  const scheduledOccurrences = [];
+  for (const reminder of reminders) {
+    if (!isReminderEnabled(reminder) || !reminderRunsOnDate(reminder, reminderScheduleDate)) continue;
+    const metadata = parseReminderNotes(reminder.notes);
+    const times = reminderTimes(reminder);
+    for (const time of times) {
+      const log = (reminder.logs || []).find(
+        (l) => l.scheduledDate === reminderScheduleDate && l.scheduledTime === time
+      );
+      let status = "upcoming";
+      let snoozeUntil = null;
+      if (log) {
+        status = log.status;
+      } else if (metadata.repeatMode === "once" && reminder.completed) {
+        status = "taken";
+      } else if (
+        metadata.snoozeUntil &&
+        new Date(metadata.snoozeUntil) > currentTime &&
+        (!metadata.snoozedDate || metadata.snoozedDate === reminderScheduleDate) &&
+        (!metadata.snoozedTime || metadata.snoozedTime === time)
+      ) {
+        status = "snoozed";
+        snoozeUntil = metadata.snoozeUntil;
+      }
+      scheduledOccurrences.push({
+        reminder,
+        time,
+        date: reminderScheduleDate,
+        status,
+        snoozeUntil,
+        title: reminder.title,
+        category: metadata.category || "medicine",
+        dosage: metadata.dosage || metadata.userNotes || "",
+        repeatMode: metadata.repeatMode || "once",
+      });
+    }
+  }
+  scheduledOccurrences.sort((a, b) => a.time.localeCompare(b.time));
+  const remindersTakenForSelectedDate = scheduledOccurrences.filter((item) => item.status === "taken").length;
+  const remindersForSelectedDate = scheduledOccurrences;
+
+  let nextReminder = null;
+  for (const reminder of reminders) {
+    const occ = getReminderNextOccurrence(reminder, currentTime);
+    if (occ) {
+      const candidateDate = new Date(occ.nextAt);
+      if (!nextReminder || candidateDate < nextReminder.candidateDate) {
+        nextReminder = {
+          reminder,
+          candidateDate,
+          nextAt: occ.nextAt,
+          title: reminder.title,
+          time: occ.time,
+          date: occ.date,
+          snoozed: Boolean(occ.snoozed),
+        };
+      }
+    }
+  }
   const medicineSuggestions = collectMedicineSuggestions(documents);
   const quickActions = [
     { id: "simple", label: ui.explainSimply, icon: "✧" },
-    { id: "translate", label: ui.translate, icon: "文" },
     { id: "timetable", label: ui.timetable, icon: "◷" },
     { id: "precautions", label: ui.precautions, icon: "♢" },
     { id: "summarize", label: ui.summarize, icon: "☷" },
@@ -2030,7 +2662,7 @@ async function removeConversation(conversation) {
         {statusNotice ? <div role="status" className="chat-status-banner">{statusNotice}</div> : null}
 
         {activeTab === "chat" ? <>
-          <div className="chat-conversation-scroll">
+          <div className="chat-conversation-scroll" ref={chatConversationScrollRef}>
             {loadingMessages ? <div className="chat-loading-state"><span className="loading-spinner" />{ui.loadingMessages}</div> : null}
             {!loadingMessages && messages.length === 0 ? (
               <div className="chat-welcome-state">
@@ -2184,67 +2816,238 @@ async function removeConversation(conversation) {
             <button type="button" className="reminder-open-button" onClick={() => { setEditingReminderId(null); setReminderDraft(createReminderDraft()); setSelectedPrescriptionMedicine(""); setReminderModalOpen(true); setChatError(""); setStatusNotice(""); }}>＋ {reminderText.setReminder}</button>
           </div>
 
-          <div className="reminder-dashboard-metrics">
-            <article className="reminder-metric-card"><span>{reminderText.todaySchedule}</span><strong>{remindersTakenForSelectedDate} / {remindersForSelectedDate.length} {reminderText.progress}</strong><div className="reminder-progress-track"><span style={{ width: `${remindersForSelectedDate.length ? (remindersTakenForSelectedDate / remindersForSelectedDate.length) * 100 : 0}%` }} /></div></article>
-            <article className="reminder-metric-card reminder-next-card"><span>{reminderText.next}</span>{nextReminder ? <><strong>{nextReminder.title}</strong><small>{formatReminderDateTime(nextReminder.nextAt, language)}</small></> : <strong className="reminder-no-next">—</strong>}</article>
+          <div className={`reminder-notification-banner ${notificationPermission !== "granted" ? "is-prompt" : ""}`}>
+            <div className="reminder-banner-content">
+              <span className="reminder-banner-bell">🔔</span>
+              <span>
+                {notificationPermission === "granted"
+                  ? "Browser notifications are on. Keep this app open in a tab to receive reminders."
+                  : "Enable browser notifications to receive alerts when your reminders are due."}
+              </span>
+            </div>
+            {notificationPermission === "granted" ? (
+              <button type="button" className="reminder-banner-test-btn" onClick={sendTestNotification}>
+                Send test notification
+              </button>
+            ) : (
+              <button type="button" className="reminder-banner-enable-btn" onClick={requestNotificationPermission}>
+                Enable notifications
+              </button>
+            )}
           </div>
 
-          <div className="reminder-section-heading"><h2>{reminderText.todaySchedule}</h2><div className="reminder-date-controls">
-            <button type="button" onClick={() => setReminderDayOffset((value) => value - 1)} aria-label={reminderText.previousDay}>‹</button>
-            <button type="button" className="reminder-today-button" onClick={() => setReminderDayOffset(0)}>{reminderDayOffset === 0 ? reminderText.showToday : formatReminderDate(reminderScheduleDate, language)}</button>
-            <button type="button" onClick={() => setReminderDayOffset((value) => value + 1)} aria-label={reminderText.nextDay}>›</button>
-          </div></div>
+          <div className="reminder-dashboard-metrics">
+            <article className="reminder-metric-card">
+              <span>{selectedDateHeading}</span>
+              <strong>{remindersTakenForSelectedDate} / {scheduledOccurrences.length} {reminderText.progress}</strong>
+              <div className="reminder-progress-track">
+                <span style={{ width: `${scheduledOccurrences.length ? (remindersTakenForSelectedDate / scheduledOccurrences.length) * 100 : 0}%` }} />
+              </div>
+            </article>
+            <article className="reminder-metric-card reminder-next-card">
+              <span>{reminderText.next}</span>
+              {nextReminder ? (
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "10px", marginTop: "2px" }}>
+                  <strong style={{ fontSize: "16px", color: "#1f3a38" }}>{nextReminder.title}</strong>
+                  <span style={{ fontSize: "12px", fontWeight: "750", color: nextReminder.snoozed ? "#4338ca" : "#147b68" }}>
+                    {nextReminder.snoozed ? "Snoozed · " : ""}
+                    {formatReminderTime(nextReminder.time, language)} · {formatReminderCountdown(nextReminder.nextAt, currentTime)}
+                  </span>
+                </div>
+              ) : (
+                <strong className="reminder-no-next">—</strong>
+              )}
+            </article>
+          </div>
+
+          <div className="reminder-section-heading">
+            <h2>{selectedDateHeading}</h2>
+            <div className="reminder-date-controls">
+              <button type="button" onClick={() => setReminderDayOffset((value) => value - 1)} aria-label={reminderText.previousDay}>‹</button>
+              <button type="button" className="reminder-today-button" onClick={() => setReminderDayOffset(0)}>
+                {reminderDayOffset === 0 ? reminderText.showToday : formatReminderDate(reminderScheduleDate, language)}
+              </button>
+              <button type="button" onClick={() => setReminderDayOffset((value) => value + 1)} aria-label={reminderText.nextDay}>›</button>
+            </div>
+          </div>
 
           <div className="reminder-schedule-panel">
             {loadingReminders ? <div className="reminder-schedule-empty"><span className="loading-spinner" />{ui.loading}</div> : null}
-            {!loadingReminders && remindersForSelectedDate.length === 0 ? <div className="reminder-schedule-empty"><span className="reminder-empty-icon">◷</span><p>{reminderText.nothingScheduled}</p></div> : null}
-            {!loadingReminders && remindersForSelectedDate.map((reminder) => {
-              const metadata = parseReminderNotes(reminder.notes);
-              const times = reminderTimes(reminder);
-              return <article className={`reminder-schedule-item ${reminder.completed ? "is-completed" : ""}`} key={`schedule-${reminder.id}`}>
-                <button type="button" className="reminder-check" onClick={() => markReminder(reminder)} aria-label={reminder.completed ? ui.pending : ui.markDone}>{reminder.completed ? "✓" : "○"}</button>
-                <div className="reminder-schedule-time">{times.map((time) => <time key={time}>{time}</time>)}</div>
-                <div className="reminder-schedule-info"><strong>{reminder.title}</strong><span>{reminderText[metadata.category] || reminderText.medicine} · {metadata.repeatMode === "daily" ? reminderText.daily : metadata.repeatMode === "specific" ? reminderText.specific : reminderText.once}</span></div>
-                <span className={`reminder-state ${reminder.completed ? "is-done" : ""}`}>{reminder.completed ? ui.completed : ui.pending}</span>
-              </article>;
+            {!loadingReminders && scheduledOccurrences.length === 0 ? (
+              <div className="reminder-schedule-empty">
+                <span className="reminder-empty-icon">◷</span>
+                <p>{reminderText.nothingScheduled}</p>
+              </div>
+            ) : null}
+            {!loadingReminders && scheduledOccurrences.map((occurrence, index) => {
+              const { reminder, time, date, status, snoozeUntil, title, category, dosage } = occurrence;
+              const formattedTime = formatReminderTime(time, language);
+              let snoozeLabel = "Snoozed";
+              if (status === "snoozed" && snoozeUntil) {
+                const sd = new Date(snoozeUntil);
+                if (!Number.isNaN(sd.getTime())) {
+                  const sh = String(sd.getHours()).padStart(2, "0");
+                  const sm = String(sd.getMinutes()).padStart(2, "0");
+                  snoozeLabel = `Snoozed · until ${formatReminderTime(`${sh}:${sm}`, language)}`;
+                }
+              }
+              return (
+                <article
+                  className={`reminder-schedule-item ${status === "taken" ? "is-completed" : ""} ${status === "skipped" ? "is-skipped" : ""}`}
+                  key={`schedule-${reminder.id}-${date}-${time}-${index}`}
+                >
+                  <div className="reminder-category-icon" aria-hidden="true">
+                    {category === "appointment" ? "♙" : category === "test" ? "⚗" : category === "other" ? "◇" : "♧"}
+                  </div>
+                  <div className="reminder-schedule-info">
+                    <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                      <strong style={{ fontSize: "13px" }}>{formattedTime}</strong>
+                      <span className={`reminder-badge-${status}`}>
+                        {status === "taken"
+                          ? "Taken"
+                          : status === "skipped"
+                            ? "Skipped"
+                            : status === "snoozed"
+                              ? snoozeLabel
+                              : "Upcoming"}
+                      </span>
+                    </div>
+                    <div style={{ fontWeight: "750", color: "#1e3b38", fontSize: "14px", marginTop: "2px" }}>
+                      {title}
+                    </div>
+                    {dosage ? <div style={{ color: "#687d7b", fontSize: "11px", marginTop: "1px" }}>{dosage}</div> : null}
+                  </div>
+                  <div className="reminder-schedule-item-actions">
+                    {status === "upcoming" || status === "snoozed" ? (
+                      <>
+                        <button
+                          type="button"
+                          className="reminder-action-skip-btn"
+                          onClick={() => skipReminder(reminder, date, time)}
+                          title="Skip this dose"
+                        >
+                          ▷| Skip
+                        </button>
+                        <button
+                          type="button"
+                          className="reminder-action-take-btn"
+                          onClick={() => takeReminder(reminder, date, time)}
+                          title="Mark as taken"
+                        >
+                          ✓ Mark as taken
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        className="reminder-action-undo-btn"
+                        onClick={() => undoReminder(reminder, date, time)}
+                        title="Undo action"
+                      >
+                        Undo
+                      </button>
+                    )}
+                  </div>
+                </article>
+              );
             })}
           </div>
 
-          <div className="reminder-section-heading all-reminders-heading"><h2>{reminderText.allReminders}</h2></div>
-          {loadingReminders ? null : reminders.length === 0 ? <div className="workspace-empty-state reminder-list-empty"><span className="workspace-empty-icon">◷</span><h2>{ui.noReminders}</h2></div> : null}
-          <div className="workspace-reminder-list">{reminders.map((reminder) => {
-            const metadata = parseReminderNotes(reminder.notes);
-            const times = reminderTimes(reminder);
-            const selectedDayLabels = (metadata.specificDays || []).map((day) => reminderText.weekdays.find(([id]) => id === day)?.[1] || day);
-            const repeatLabel = metadata.repeatMode === "daily" ? reminderText.daily : metadata.repeatMode === "specific" ? `${reminderText.specific}${selectedDayLabels.length ? ` · ${selectedDayLabels.join(", ")}` : ""}` : reminderText.once;
-            const userNotes = metadata.userNotes || "";
-            const enabled = isReminderEnabled(reminder);
-            const startDate = metadata.startDate || String(reminder.dueAt || "").slice(0, 10);
-            const dateLabel = formatReminderDateWithWeekday(startDate, language);
-            const timeLabel = times.map((time) => formatReminderTime(time, language)).join(", ");
-            const categoryLabel = reminderText[metadata.category] || reminderText.medicine;
-            const detailLine = userNotes || categoryLabel;
-            const scheduleLine = `${repeatLabel} · ${dateLabel}${timeLabel ? ` · ${timeLabel}` : ""}${metadata.endDate ? ` · ${reminderText.endDate}: ${formatReminderDate(metadata.endDate, language)}` : ""}`;
-            const statusLabel = reminder.completed ? reminderText.completed : !enabled ? reminderText.disabled : reminderText.upcoming;
-            return <article className={`workspace-reminder-card ${reminder.completed ? "is-completed" : ""} ${!enabled ? "is-disabled" : ""}`} key={reminder.id}>
-              <div className="reminder-category-icon" aria-hidden="true">{metadata.category === "appointment" ? "♙" : metadata.category === "test" ? "⚗" : metadata.category === "other" ? "◇" : "♧"}</div>
-              <div className="workspace-reminder-info">
-                <div className="reminder-card-title-line"><h3>{reminder.title}</h3></div>
-                <p className="reminder-card-details">{detailLine}</p>
-                <p className="reminder-card-repeat">{scheduleLine}</p>
-                <div className="reminder-card-status-row">
-                  <button type="button" className={`reminder-state ${reminder.completed ? "is-done" : ""} ${!enabled ? "is-disabled" : ""}`} onClick={() => enabled || reminder.completed ? markReminder(reminder) : null} disabled={!enabled && !reminder.completed} title={reminder.completed ? reminderText.undoTaken : reminderText.markTaken} aria-label={reminder.completed ? reminderText.undoTaken : reminderText.markTaken}>{statusLabel}</button>
-                </div>
-              </div>
-              <div className="reminder-card-actions">
-                <button type="button" className={`reminder-toggle ${enabled ? "is-enabled" : ""}`} role="switch" aria-checked={enabled} aria-label={enabled ? reminderText.enabled : reminderText.disabled} title={enabled ? reminderText.enabled : reminderText.disabled} onClick={() => setReminderEnabled(reminder)}><span /></button>
-                <div className="reminder-card-icon-actions">
-                  <button type="button" className="reminder-icon-action" onClick={() => openEditReminder(reminder)} title={reminderText.edit} aria-label={reminderText.edit}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg></button>
-                  <button type="button" className="reminder-icon-action quiet-danger" onClick={() => deleteReminder(reminder)} title={ui.delete} aria-label={ui.delete}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 10v6M14 10v6"/></svg></button>
-                </div>
-              </div>
-            </article>;
-          })}</div>
+          <div className="reminder-section-heading all-reminders-heading">
+            <h2>{reminderText.allReminders}</h2>
+          </div>
+          {loadingReminders ? null : reminders.length === 0 ? (
+            <div className="workspace-empty-state reminder-list-empty">
+              <span className="workspace-empty-icon">◷</span>
+              <h2>{ui.noReminders}</h2>
+            </div>
+          ) : null}
+          <div className="workspace-reminder-list">
+            {reminders.map((reminder) => {
+              const metadata = parseReminderNotes(reminder.notes);
+              const times = reminderTimes(reminder);
+              const selectedDayLabels = (metadata.specificDays || []).map(
+                (day) => reminderText.weekdays.find(([id]) => id === day)?.[1] || day
+              );
+              const repeatLabel =
+                metadata.repeatMode === "daily"
+                  ? "Every day"
+                  : metadata.repeatMode === "specific"
+                  ? `Specific days${selectedDayLabels.length ? ` · ${selectedDayLabels.join(", ")}` : ""}`
+                  : "Once";
+              const userNotes = metadata.userNotes || metadata.dosage || "";
+              const enabled = isReminderEnabled(reminder);
+              const startDate = metadata.startDate || String(reminder.dueAt || "").slice(0, 10);
+              const dateLabel = formatReminderDateWithWeekday(startDate, language);
+              const timeLabel = times.map((time) => formatReminderTime(time, language)).join(", ");
+              const detailLine = userNotes;
+              const scheduleLine = `${repeatLabel} · ${metadata.repeatMode === "once" ? dateLabel : ""}${timeLabel ? ` ${timeLabel}` : ""}${metadata.endDate ? ` · until ${formatReminderDate(metadata.endDate, language)}` : ""}`;
+
+              const occ = getReminderNextOccurrence(reminder, currentTime);
+              let nextStatusLine = "No upcoming time";
+              if (reminder.completed && metadata.repeatMode === "once") {
+                nextStatusLine = "Completed";
+              } else if (occ) {
+                nextStatusLine = `${occ.snoozed ? "Snoozed · " : ""}Next ${formatReminderTime(occ.time, language)} · ${formatReminderCountdown(occ.nextAt, currentTime)}`;
+              }
+
+              return (
+                <article
+                  className={`workspace-reminder-card ${reminder.completed ? "is-completed" : ""} ${!enabled ? "is-disabled" : ""}`}
+                  key={reminder.id}
+                >
+                  <div className="reminder-category-icon" aria-hidden="true">
+                    {metadata.category === "appointment" ? "♙" : metadata.category === "test" ? "⚗" : metadata.category === "other" ? "◇" : "♧"}
+                  </div>
+                  <div className="workspace-reminder-info">
+                    <div className="reminder-card-title-line">
+                      <h3>{reminder.title}</h3>
+                    </div>
+                    {detailLine ? <p className="reminder-card-details">{detailLine}</p> : null}
+                    <p className="reminder-card-repeat">{scheduleLine}</p>
+                    <div className="reminder-card-status-row">
+                      <span className={`reminder-state ${reminder.completed ? "is-done" : ""}`} style={{ color: occ ? "#147b68" : "#879594", fontWeight: occ ? "750" : "600" }}>
+                        {nextStatusLine}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="reminder-card-actions">
+                    <button
+                      type="button"
+                      className={`reminder-toggle ${enabled ? "is-enabled" : ""}`}
+                      role="switch"
+                      aria-checked={enabled}
+                      aria-label={enabled ? reminderText.enabled : reminderText.disabled}
+                      title={enabled ? reminderText.enabled : reminderText.disabled}
+                      onClick={() => setReminderEnabled(reminder)}
+                    >
+                      <span />
+                    </button>
+                    <div className="reminder-card-icon-actions">
+                      <button
+                        type="button"
+                        className="reminder-icon-action"
+                        onClick={() => openEditReminder(reminder)}
+                        title={reminderText.edit}
+                        aria-label={reminderText.edit}
+                      >
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>
+                      </button>
+                      <button
+                        type="button"
+                        className="reminder-icon-action quiet-danger"
+                        onClick={() => deleteReminder(reminder)}
+                        title={ui.delete}
+                        aria-label={ui.delete}
+                      >
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 10v6M14 10v6"/></svg>
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
 
           {reminderModalOpen ? <div className="reminder-modal-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setReminderModalOpen(false); }}>
             <form className="reminder-modal" role="dialog" aria-modal="true" aria-label={reminderText.setReminder} onSubmit={saveReminder}>
@@ -2323,7 +3126,7 @@ async function removeConversation(conversation) {
                   const placeType = place.category === "hospital" ? emergencyUi.hospitals : place.category === "pharmacy" ? emergencyUi.pharmacies : emergencyUi.clinics;
                   return <article className="emergency-facility-card" key={place.id}>
                     <div className={`emergency-facility-icon facility-${place.category}`} aria-hidden="true">{place.category === "hospital" ? "✚" : place.category === "pharmacy" ? "♧" : "⚕"}</div>
-                    <div className="emergency-facility-details"><div className="emergency-facility-title-row"><h3>{place.name}</h3><strong>{place.distanceLabel}</strong></div><span className="emergency-facility-type">{placeType}{place.isEmergency ? ` · ${emergencyUi.emergencyOnly}` : ""}</span><p>{place.address}</p>{place.phone ? <a className="emergency-facility-phone" href={`tel:${String(place.phone).replace(/[^+\d,;]/g, "")}`}>☎ {place.phone}</a> : null}<div className="emergency-facility-actions"><a href={directionsUrl} target="_blank" rel="noreferrer">➤ {emergencyUi.directions}</a><a href={mapUrl} target="_blank" rel="noreferrer">⌖ {emergencyUi.map}</a></div></div>
+                    <div className="emergency-facility-details"><div className="emergency-facility-title-row"><h3>{place.name}</h3><strong>{place.distanceLabel}</strong></div><span className="emergency-facility-type">{placeType}{place.isEmergency ? ` · ${emergencyUi.emergencyOnly}` : ""}</span><p>{place.address}</p>{place.phone ? <a className="emergency-facility-phone" href={`tel:${String(place.phone).replace(/[^+\d,;]/g, "")}`}>☎ {place.phone}</a> : null}<div className="emergency-facility-actions"><a href={directionsUrl} target="_blank" rel="noreferrer">➤ {emergencyUi.directions}</a><a href={mapUrl} target="_blank" rel="noreferrer">⌖ {emergencyUi.map}</a><button type="button" className="emergency-facility-reminder-btn" onClick={() => openReminderForPlace(place)}>⏰ {reminderText.setReminder || "Set reminder"}</button></div></div>
                   </article>;
                 })}
                 {emergencyLocation && !emergencyPlacesLoading && !emergencyPlacesError && filteredEmergencyPlaces.length === 0 ? <div className="emergency-facility-empty">{emergencyUi.noResults}</div> : null}
@@ -2371,6 +3174,47 @@ async function removeConversation(conversation) {
             <footer className="document-detail-footer"><button type="button" className="workspace-secondary-button" onClick={() => setDocumentDetails(null)}>{ui.close}</button><button type="button" className="workspace-primary-button" onClick={() => askAboutDocument(documentDetails)}>{ui.askAbout}</button></footer>
           </section>
         </div> : null}
+
+        {duePopup ? (
+          <aside className="reminder-due-popup" role="alert" aria-live="assertive">
+            <div className="reminder-due-popup-header">
+              <div className="reminder-due-bell-box">
+                <span className="reminder-due-bell-ring" />
+                <span aria-hidden="true">🔔</span>
+              </div>
+              <div className="reminder-due-header-info">
+                <span className="reminder-due-header-tag">TIME TO TAKE YOUR MEDICINE · {formatReminderTime(duePopup.time, language)}</span>
+              </div>
+              <button type="button" className="reminder-due-popup-close" onClick={() => setDuePopup(null)} aria-label="Close">×</button>
+            </div>
+            <div className="reminder-due-popup-body">
+              <h3 className="reminder-due-title">{duePopup.title}</h3>
+              {duePopup.dosage ? <p className="reminder-due-subtitle">{duePopup.dosage}</p> : null}
+            </div>
+            <div className="reminder-due-popup-footer">
+              <button
+                type="button"
+                className="reminder-due-take-action"
+                onClick={async () => {
+                  await takeReminder(duePopup.reminder || { id: duePopup.id }, duePopup.date, duePopup.time);
+                  setDuePopup(null);
+                }}
+              >
+                ✓ Mark as taken
+              </button>
+              <button
+                type="button"
+                className="reminder-due-snooze-action"
+                onClick={async () => {
+                  await snoozeReminder(duePopup.id || duePopup.reminder?.id, 10, duePopup.time, duePopup.date);
+                  setDuePopup(null);
+                }}
+              >
+                ⏰ Snooze 10 min
+              </button>
+            </div>
+          </aside>
+        ) : null}
       </section>
     </main>
   );
