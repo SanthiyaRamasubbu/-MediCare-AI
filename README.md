@@ -45,58 +45,53 @@ The interface supports **English, Hindi, and Odia**, helping make essential heal
 | 📍 **Nearby Healthcare Facilities** | Helps users explore nearby hospitals, clinics, and pharmacies on a map. |
 | 👤 **Patient Profile & Overview** | Displays account information and a summary of documents, reminders, and language settings. |
 
+
 ## 🖥️ Application Screenshots
 
-The screenshots below show the application interface and its main workflows.
+The screenshots below showcase the platform's user interface and its major healthcare assistance features.
 
-### 1. Welcome & multilingual experience
+### 1. Welcome & Multilingual Experience
 
 <p align="center">
-  <img src="docs/screenshots/04-login-english.jpg" width="49%" alt="English login screen">
-  <img src="docs/screenshots/05-login-hindi.jpg" width="49%" alt="Hindi login screen">
-</p>
-<p align="center">
-  <img src="docs/screenshots/06-login-odia.jpg" width="49%" alt="Odia login screen">
-  <img src="docs/screenshots/03-dashboard-odia.jpg" width="49%" alt="Odia dashboard">
+  <img src="docs/screenshots/01-login-english.jpg" width="32%" alt="English login">
+  <img src="docs/screenshots/02-login-odia.jpg" width="32%" alt="Odia login">
+  <img src="docs/screenshots/03-login-hindi.jpg" width="32%" alt="Hindi login">
 </p>
 
-### 2. Patient dashboard & AI chat
+### 2. Patient Dashboard & AI Chat
 
 <p align="center">
-  <img src="docs/screenshots/02-dashboard-english.jpg" width="49%" alt="Patient dashboard">
-  <img src="docs/screenshots/07-chat-home.jpg" width="49%" alt="AI healthcare chat home">
-</p>
-<p align="center">
-  <img src="docs/screenshots/01-chat-assistant.jpg" width="80%" alt="AI healthcare chat conversation">
+  <img src="docs/screenshots/04-ai-chat.jpg" width="49%" alt="Patient dashboard and AI chat">
+  <img src="docs/screenshots/05-chat-assistant.jpg" width="49%" alt="AI healthcare assistant conversation">
 </p>
 
-### 3. Medical documents
+### 3. Medical Documents
 
 <p align="center">
-  <img src="docs/screenshots/08-medical-documents.jpg" width="49%" alt="Medical documents workspace">
-  <img src="docs/screenshots/12-document-details.jpg" width="49%" alt="Medical document details and extracted text">
+  <img src="docs/screenshots/06-medical-document.jpg" width="80%" alt="Medical document management workspace">
 </p>
 
-### 4. Medication reminders
+### 4. Medication Reminders
 
 <p align="center">
-  <img src="docs/screenshots/09-reminders.jpg" width="80%" alt="Medicine reminders dashboard">
+  <img src="docs/screenshots/07-remainder.jpg" width="80%" alt="Medication reminder management dashboard">
 </p>
 
-### 5. Emergency assistance & nearby facilities
+### 5. Emergency Assistance & Nearby Facilities
 
 <p align="center">
-  <img src="docs/screenshots/10-emergency-support.jpg" width="49%" alt="Emergency support and helplines">
-  <img src="docs/screenshots/11-nearby-health-facilities.jpg" width="49%" alt="Nearby healthcare facilities">
-</p>
-<p align="center">
-  <img src="docs/screenshots/13-first-aid-guidance.jpg" width="80%" alt="First aid guidance">
+  <img src="docs/screenshots/08-emergency-page.jpg" width="49%" alt="Emergency assistance and helplines">
+  <img src="docs/screenshots/09-nearby-medical.jpg" width="49%" alt="Nearby hospitals and medical facilities">
 </p>
 
-### 6. Patient profile & overview
+<p align="center">
+  <img src="docs/screenshots/10-firstaid-guidance.jpg" width="80%" alt="First aid guidance">
+</p>
+
+### 6. Patient Profile & Overview
 
 <p align="center">
-  <img src="docs/screenshots/14-profile-dashboard.jpg" width="80%" alt="Patient profile and health overview">
+  <img src="docs/screenshots/11-user-profile.jpg" width="80%" alt="Patient profile and health overview">
 </p>
 
 ## 🧠 How It Works
