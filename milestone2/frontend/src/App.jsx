@@ -2783,6 +2783,28 @@ async function removeConversation(conversation) {
           </div>
           {loadingDocuments ? <div className="workspace-empty-state"><span className="loading-spinner" />{ui.loading}</div> : null}
           {!loadingDocuments && documents.length === 0 ? <div className="workspace-empty-state"><span className="workspace-empty-icon">▧</span><h2>{ui.noDocuments}</h2><p>{ui.documentsTypesHelp}</p></div> : null}
+          {!loadingDocuments && documents.length > 0 ? (
+            <div className="workspace-doc-stats-strip">
+              <div className="workspace-doc-stat-pill">
+                <span className="doc-stat-num">{documents.length}</span>
+                <span className="doc-stat-lbl">Stored Documents</span>
+              </div>
+              <div className="workspace-doc-stat-pill">
+                <span className="doc-stat-num">{documents.filter(d => (d.processingStatus || (d.hasExtractedText ? "completed" : "failed")) === "completed").length}</span>
+                <span className="doc-stat-lbl">Processed & Ready</span>
+              </div>
+              <div className="workspace-doc-stat-pill">
+                <span className="doc-stat-num">
+                  {((documents.reduce((acc, d) => acc + (d.sizeBytes || 0), 0)) / 1024).toFixed(0)} KB
+                </span>
+                <span className="doc-stat-lbl">Total Storage</span>
+              </div>
+              <div className="workspace-doc-stat-pill">
+                <span className="doc-stat-num">PDF / PNG / JPG / TXT</span>
+                <span className="doc-stat-lbl">Supported Types</span>
+              </div>
+            </div>
+          ) : null}
           <div className="workspace-document-grid">
             {documents.map((document) => {
               const status = document.processingStatus || (document.hasExtractedText ? "completed" : "failed");
@@ -2807,6 +2829,20 @@ async function removeConversation(conversation) {
                 </div>
               </article>;
             })}
+            {!loadingDocuments ? (
+              <div
+                className="workspace-doc-dropzone-card"
+                role="button"
+                tabIndex={0}
+                onClick={() => docsFileInputRef.current?.click()}
+                onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); docsFileInputRef.current?.click(); } }}
+              >
+                <div className="workspace-doc-dropzone-icon">＋</div>
+                <h3>Upload Medical Record</h3>
+                <p>Add new prescriptions, lab reports or discharge summaries</p>
+                <span className="workspace-doc-dropzone-cta">Select files</span>
+              </div>
+            ) : null}
           </div>
         </section> : null}
 
@@ -3156,9 +3192,82 @@ async function removeConversation(conversation) {
 
         {activeTab === "profile" ? <section className="workspace-page-scroll profile-page">
           <div className="workspace-page-heading"><div><span className="workspace-eyebrow">{ui.profile}</span><h1>{ui.profileTitle}</h1><p>{ui.profileIntro}</p></div></div>
-          <div className="profile-card"><div className="profile-large-avatar">{String(patient.firstName || "P").charAt(0).toUpperCase()}</div><div><h2>{patient.firstName} {patient.lastName}</h2><p>{patient.email}</p></div><span className="profile-account-badge">{ui.signedIn}</span>
-            <dl><div><dt>{ui.name}</dt><dd>{patient.firstName} {patient.lastName}</dd></div><div><dt>{ui.email}</dt><dd>{patient.email}</dd></div><div><dt>{ui.gender}</dt><dd>{patient.gender === "male" ? content[language].male : patient.gender === "female" ? content[language].female : patient.gender === "other" ? content[language].other : "—"}</dd></div><div><dt>{ui.condition}</dt><dd>{patient.medicalCondition || "—"}</dd></div></dl>
-            <button type="button" className="workspace-secondary-button" onClick={onLogout}>{ui.logout}</button>
+          <div className="profile-dashboard-layout">
+            <div className="profile-card">
+              <div className="profile-large-avatar">{String(patient.firstName || "P").charAt(0).toUpperCase()}</div>
+              <div><h2>{patient.firstName} {patient.lastName}</h2><p>{patient.email}</p></div>
+              <span className="profile-account-badge">{ui.signedIn}</span>
+              <dl>
+                <div><dt>{ui.name}</dt><dd>{patient.firstName} {patient.lastName}</dd></div>
+                <div><dt>{ui.email}</dt><dd>{patient.email}</dd></div>
+                <div><dt>{ui.gender}</dt><dd>{patient.gender === "male" ? content[language].male : patient.gender === "female" ? content[language].female : patient.gender === "other" ? content[language].other : "—"}</dd></div>
+                <div><dt>{ui.condition}</dt><dd>{patient.medicalCondition || "—"}</dd></div>
+              </dl>
+              <button type="button" className="workspace-secondary-button" onClick={onLogout}>{ui.logout}</button>
+            </div>
+
+            <div className="profile-overview-card">
+              <div className="profile-overview-header">
+                <div>
+                  <span className="workspace-eyebrow">PATIENT DASHBOARD</span>
+                  <h3>Health Overview & Activity</h3>
+                </div>
+                <span className="profile-overview-shield">🛡️ Verified Account</span>
+              </div>
+              
+              <div className="profile-stats-grid">
+                <div className="profile-stat-box" role="button" tabIndex={0} onClick={() => setActiveTab("documents")}>
+                  <div className="profile-stat-icon">📄</div>
+                  <div className="profile-stat-content">
+                    <span className="profile-stat-val">{documents.length}</span>
+                    <span className="profile-stat-tag">Medical Documents</span>
+                  </div>
+                  <span className="profile-stat-link">View records →</span>
+                </div>
+
+                <div className="profile-stat-box" role="button" tabIndex={0} onClick={() => setActiveTab("reminders")}>
+                  <div className="profile-stat-icon">⏰</div>
+                  <div className="profile-stat-content">
+                    <span className="profile-stat-val">{reminders.filter(r => r.active !== false).length}</span>
+                    <span className="profile-stat-tag">Active Reminders</span>
+                  </div>
+                  <span className="profile-stat-link">View schedule →</span>
+                </div>
+
+                <div className="profile-stat-box" role="button" tabIndex={0} onClick={() => setActiveTab("emergency")}>
+                  <div className="profile-stat-icon">🚑</div>
+                  <div className="profile-stat-content">
+                    <span className="profile-stat-val">108 / 112</span>
+                    <span className="profile-stat-tag">Emergency Direct</span>
+                  </div>
+                  <span className="profile-stat-link">First aid & Care →</span>
+                </div>
+
+                <div className="profile-stat-box">
+                  <div className="profile-stat-icon">🌐</div>
+                  <div className="profile-stat-content">
+                    <span className="profile-stat-val" style={{ textTransform: "capitalize" }}>{language}</span>
+                    <span className="profile-stat-tag">Active Language</span>
+                  </div>
+                  <span className="profile-stat-sub">AI Multilingual Ready</span>
+                </div>
+              </div>
+
+              <div className="profile-shortcuts-box">
+                <h4>Quick Healthcare Shortcuts</h4>
+                <div className="profile-shortcuts-list">
+                  <button type="button" className="profile-shortcut-pill" onClick={() => setActiveTab("chat")}>
+                    💬 Ask AI about symptoms or prescriptions
+                  </button>
+                  <button type="button" className="profile-shortcut-pill" onClick={() => setActiveTab("reminders")}>
+                    💊 Manage medicine doses and timetable
+                  </button>
+                  <button type="button" className="profile-shortcut-pill" onClick={() => setActiveTab("emergency")}>
+                    🏥 Find nearest hospitals & emergency support
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
         </section> : null}
 
@@ -3437,13 +3546,6 @@ function App() {
             <span className="brand-symbol"><span>✚</span></span>
             <span className="brand-copy"><strong>AI-Health Care Assistant</strong><small>{t.brandTag}</small></span>
           </a>
-
-          <nav className="top-navigation" aria-label="Main navigation">
-            <a href="#about">{t.about}</a>
-            <a href="#services">{t.services}</a>
-            <a href="#patient-portal">{t.patientPortal}</a>
-            <a href="#contact">{t.contact}</a>
-          </nav>
 
           <div className="header-actions">
             <label className="language-select-wrap">
