@@ -251,18 +251,3 @@ The broader project vision includes continued development of:
 
 These are project-scope goals; they should not be interpreted as already completed unless implemented in the repository.
 
-## 👨‍💻 Author
-
-**Lalatendu Bal**
-
-AI-Driven Healthcare Assistance Platform for Rural Communities with Multilingual Medical Communication Support.
-
----
-
-<div align="center">
-
-### ❤️ Building technology that makes healthcare easier to understand.
-
-**If you find this project interesting, consider giving the repository a star.**
-
-</div>
