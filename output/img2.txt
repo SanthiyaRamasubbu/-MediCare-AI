@@ -1,0 +1,58 @@
+Prescription Image : img2.jpg
+AI Model           : Gemini (gemini-3.1-flash-lite)
+Generated          : 2026-10-12 17:03:14
+======================================================================
+
+Dr. Sanjeev Saxena
+M.B.B.S., S.M.O.
+Reg. No. 18819
+SENIOR MEDICAL OFFICER
+MAHARAO BHIM SINGH HOSPITAL, KOTA
+MOB.: 94141-86586
+
+डॉ. संजीव सक्सेना
+एम.बी.बी.एस., एस.एम.ओ.
+रजि नं. 18819
+वरिष्ठ चिकित्सा अधिकारी
+महाराव भीमसिंह चिकित्सालय, कोटा
+मो.: 94141-86586
+
+Patient Details
+Name: Karuna Chouhan
+Sex: F
+Age: 38
+
+Date: 17/7/24
+OPD No: 1102
+
+Observations
+BP: 130/90
+SPO2: 98%
+
+Diagnosis/Complaints
+Anxiety / Gastric
+
+Prescription
+
+Rx
+- Cap. Rozad: 1 DD AC 7 AM
+- T. Ambulox: 1 BD
+- T. Petril Plus: 1 OHS
+- T. Placida: 1 OD
+- T. Escotet: 1 OD 6 PM
+
+Advice
+- Diet
+- Walk/exercise
+
+Follow-up
+Follow for 1 Month
+
+Doctor Details
+डॉ. संजीव सक्सेना
+उप निदेशक
+महाराव भीमसिंह चिकित्सालय, कोटा
+रजि नं.-18819
+
+Clinic Address
+1-J-26, VIGYAN NAGAR, KOTA 324005 (RAJ.)

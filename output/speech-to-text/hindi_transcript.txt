@@ -1,0 +1,7 @@
+Source audio: hindi.wav
+Model: saaras:v3
+Requested language: Auto-detect
+Detected language: Hindi
+============================================================
+
+सा से जोड़ा, तुम स्वयं के भीतर जितना चढ़ोगे उतना ही अधिक देख पाओगे।

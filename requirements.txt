@@ -1,0 +1,13 @@
+
+flask
+flask-cors
+python-dotenv
+requests
+langchain
+langchain-openai
+langchain-community
+pypdf
+docx2txt
+unstructured[pptx,xlsx]
+openpyxl
+xlrd
