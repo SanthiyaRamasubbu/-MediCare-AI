@@ -1,0 +1,7 @@
+Source audio: odia.wav
+Model: saaras:v3
+Requested language: Auto-detect
+Detected language: Odia
+============================================================
+
+ଭୁବନେଶ୍ୱର ଓଡ଼ିଶାର ରାଜଧାନୀ।

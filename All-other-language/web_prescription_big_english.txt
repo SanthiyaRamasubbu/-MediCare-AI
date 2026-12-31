@@ -1,0 +1,69 @@
+======================================================================
+  MEDICAL PRESCRIPTION
+======================================================================
+  Image     : web_prescription_big.png
+  Language  : English
+  Read by   : Gemini (gemini-3.1-flash-lite)
+  Translated: Gemini (gemini-3.1-flash-lite)
+  Generated : 2026-10-14 17:56:51
+======================================================================
+----------------------------------------------------------------------
+DOCTOR & CLINIC
+----------------------------------------------------------------------
+  Doctor: Mr. Anil Kumar Sharma, M.D.S. (Pune)
+  Clinic / Address: Quest Care Medical Clinic, Anand Society, Dindayal Road, Ghatkopar, Mumbai, 368585. Ph: 08097700800
+
+----------------------------------------------------------------------
+PATIENT
+----------------------------------------------------------------------
+  Name: Aakruti Kapoor
+  Age: 31 years
+  Gender: Female
+  Date: 01-05-2019
+
+----------------------------------------------------------------------
+HEALTH PROBLEM
+----------------------------------------------------------------------
+  Complaints: Full Body Pain, Weakness Feeling
+  Diagnosis: Dengue
+
+----------------------------------------------------------------------
+TESTS ADVISED
+----------------------------------------------------------------------
+  - Creatinine
+  - CBC Count
+
+----------------------------------------------------------------------
+MEDICINES
+----------------------------------------------------------------------
+  1. Tab Rantac 150mg
+     Strength: 150mg
+     Dose: 1-1-1
+     When to take: After meal
+     Duration: 3 days
+     Instructions: After Meal
+
+  2. CAP SM FIBRO
+     Strength: Not mentioned
+     Dose: 1-0-1
+     When to take: Empty stomach
+     Duration: 5 days
+     Instructions: Empty stomach
+
+
+----------------------------------------------------------------------
+ADVICE & FOLLOW-UP
+----------------------------------------------------------------------
+  Advice: Keep measuring body Temp. twice a day.
+  Next visit: Friday May 03, 2019 5:00 PM
+
+----------------------------------------------------------------------
+OTHER DETAILS
+----------------------------------------------------------------------
+  - Registration No.: A-77363
+  - This is a computer generated document
+
+----------------------------------------------------------------------
+MISSING DETAILS SUMMARY
+----------------------------------------------------------------------
+  - MEDICINES — CAP SM FIBRO — Strength

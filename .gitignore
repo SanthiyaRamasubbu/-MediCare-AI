@@ -1,12 +1,39 @@
+<<<<<<< HEAD
 .env
 .env.*
 !.env.example
+=======
+# Python environments
+>>>>>>> 07ac434b694fcf079db5231ea7363a41f6ed0831
 .venv/
 venv/
 __pycache__/
 *.py[cod]
+<<<<<<< HEAD
 node_modules/
 dist/
 *.db
 *.sqlite
 *.sqlite3
+=======
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# Node dependencies
+node_modules/
+
+# SQLite databases and backups
+*.sqlite3
+*.sqlite
+*.db
+*.circular-backup
+
+# macOS files
+.DS_Store
+
+# Patient uploaded documents
+milestone2/storage/documents/
+>>>>>>> 07ac434b694fcf079db5231ea7363a41f6ed0831
